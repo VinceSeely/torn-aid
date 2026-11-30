@@ -27,7 +27,7 @@ function getJson(url) {
   });
 }
 
-function parseForeignStock(payload) {
+export function parseForeignStock(payload) {
   if (!payload || typeof payload.stocks !== 'object' || payload.stocks === null) {
     throw new Error('Unexpected YATA payload');
   }
