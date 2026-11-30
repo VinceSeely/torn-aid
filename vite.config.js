@@ -11,10 +11,10 @@ export default defineConfig({
         name: 'Torn Aid',
         namespace: 'https://github.com/VinceSeely/torn-aid',
         version: '0.1.0',
-        description: 'Torn City companion: flight inventory planner using YATA foreign stock.',
+        description: 'Torn City companion: flight inventory planner using YATA foreign stock and Torn market values.',
         match: ['https://www.torn.com/*'],
         grant: ['GM_xmlhttpRequest', 'GM_getValue', 'GM_setValue'],
-        connect: ['yata.yt'],
+        connect: ['yata.yt', 'api.torn.com'],
         'run-at': 'document-end',
       },
       build: {
