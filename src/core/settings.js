@@ -8,6 +8,8 @@ const DEFAULTS = {
   capacity: 35, // items carried per flight
   my_faction: '', // optional: only needed if Torn refuses /user/faction for the key
   enemy_faction: '', // used when no ranked war is on
+  chain_alert_at: 60, // seconds left that trigger the chain alert; 0 turns it off
+  chain_min_hits: 10, // only chains this long raise alerts
   min_ff: 2, // chain target search range outside a war
   max_ff: 3,
   view: 'flights',

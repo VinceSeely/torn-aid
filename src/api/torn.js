@@ -80,3 +80,11 @@ export function getRankedWar(factionId, apiKey) {
     return { ranked: payload.wars?.ranked ?? payload.ranked ?? null };
   });
 }
+
+/** Your faction's chain as { chain, fetchedAt }. Raw v2 fields: current, max, timeout, end, cooldown. Cached 3 s. */
+export function getChain(factionId, apiKey) {
+  return cached(`chain_${factionId}`, 3 * 1000, async () => {
+    const payload = await tornV2Get(`/faction/${factionId}`, apiKey, { selections: 'chain' });
+    return { chain: payload.chain ?? null };
+  });
+}

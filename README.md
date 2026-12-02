@@ -4,7 +4,7 @@ Torn City companion, built as a single MUI-styled userscript. The first feature 
 
 ## Status
 
-The flight planner, war targets, FF estimates, hospital alerts, war bar and chain targets work end to end against stubbed APIs: the built userscript has been rendered in headless Chromium with fake YATA and Torn responses. It hasn't yet been loaded in Tampermonkey on a real Torn page or called against the live APIs.
+The flight planner, war targets, FF estimates, hospital alerts, war bar, chain targets, chain timer and chain alerts work end to end against stubbed APIs: the built userscript has been rendered in headless Chromium with fake YATA and Torn responses. It hasn't yet been loaded in Tampermonkey on a real Torn page or called against the live APIs.
 
 Market prices come from the Torn API (`torn?selections=items`, field `market_value`) using the player's own key. Carrying capacity is a setting the player enters (default 35).
 
@@ -57,13 +57,20 @@ While a ranked war is on, a strip under the panel shows both scores, the lead (o
 
 - **During a ranked war:** only the war enemy's members who are Okay, so the chain and the war push the same way. With an FFScouter key they are ranked best first: players estimated no stronger than you by the most respect, then stronger ones weakest first. Without a key they are sorted by level.
 - **Outside a war:** FFScouter's target search, within the min and max fair fight you enter (default 2 to 3), up to 50 players, cached for 5 minutes. It needs the FFScouter key.
-- The chain timer itself is not built yet.
+
+### Chain timer and alerts
+
+- **Timer:** your faction's chain, from your key. It shows hits (with the chain's max), a live countdown, and the cooldown after a chain ends. It appears at the top of the Chain panel, and in a strip under the war bar while another panel is open. It disappears when no chain is running or cooling down.
+- **Low-timer alert:** when a chain of at least 10 hits falls to 60 seconds left, a sticky orange notice appears with a beep and vibration. It fires once. A hit that pushes the timer back up re-arms it. Change the 60 seconds and the 10 hits in Settings. Set the seconds to 0 to turn chain alerts off.
+- **Chain broke alert:** when a chain that was running ends with fewer hits, a sticky red notice says it broke and at how many hits. It waits for fresh data after the timer runs out, so a last-second hit is not reported as a break.
+- **How fresh it is:** the timer comes from the Torn API, not from the Torn page, polled every 15 seconds, and every 4 to 5 seconds when the timer is near the alert threshold or has just run out. A hit made in the last few seconds can take that long to show. Alerts keep working while the panel is hidden, as long as the Torn tab is open.
 
 ### What the messages mean
 
 - *YATA is unavailable. Showing cached data.* YATA couldn't be reached, so you're seeing the last saved copy. Check the chip for its age.
 - *Add your Torn API key in Settings to load market prices.* No key is saved, so there are no profit numbers yet.
 - *Using cached prices: ...* The Torn API call failed (for example a wrong key or a rate limit) and the last saved prices are shown.
+- *Chain timer: ...* The chain request failed, for example the key cannot read your faction. Set your faction ID in Settings.
 - *No ranked war found.* Your faction has no ranked war right now. Enter a faction to target in Settings.
 - *FFScouter: ...* FFScouter refused the key or could not be reached. The list still works without estimates.
 - *None of the items here have a market value.* Torn has no market value for anything in that country's stock.
@@ -80,11 +87,11 @@ While a ranked war is on, a strip under the panel shows both scores, the lead (o
 - `src/api/yata.js`: reads YATA's foreign-stock export, with a client-side cache and stale fallback.
 - `src/planner/rank.js`: pure ranking logic (profit = units × (market − abroad cost)), tested in `test/`.
 - `src/war/targets.js`: pure logic that turns a faction's member list into ranked targets, tested in `test/`.
-- `src/war/war.js`, `ff.js`, `alerts.js`: pure logic for the ranked war and war bar, fair fight ranking and hospital alerts.
-- `src/war/useWarData.js`: the hook that holds the war, enemy members, estimates and alerts, so alerts work while panels are hidden.
+- `src/war/war.js`, `ff.js`, `alerts.js`, `chain.js`: pure logic for the ranked war and war bar, fair fight ranking, hospital alerts and the chain timer and its alerts.
+- `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.
 - `src/core/settings.js`, `notify.js`: the player's settings and the alert beep.
-- `src/ui/`: `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `SettingsPanel`.
+- `src/ui/`: `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
 - `vite.config.js`: builds `torn-aid.user.js` through `vite-plugin-monkey`.
