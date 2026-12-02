@@ -17,7 +17,7 @@ import {
   Tabs,
   Typography,
 } from '@mui/material';
-import { getForeignStock, getStockHistory } from '../api/yata.js';
+import { getForeignStock, getStockHistory, syncSharedHistory } from '../api/yata.js';
 import { getTravelSetup } from '../api/travelSetup.js';
 import { getMarketPrices } from '../api/torn.js';
 import { readPageCapacity, readPageMoney } from '../core/page.js';
@@ -59,6 +59,7 @@ export default function FlightPanel({ onKeySaved }) {
   const [capacity, setCapacity] = useState(() => readPageCapacity() ?? Number(getSetting('capacity')));
   const [cash, setCash] = useState(() => String(readPageMoney() ?? ''));
   const [selected, setSelected] = useState(null); // item id open in the detail view
+  const [historyTick, setHistoryTick] = useState(0); // bumps when shared history has been merged in
   const apiKey = getSetting('api_key');
 
   async function load(key = apiKey) {
@@ -79,6 +80,7 @@ export default function FlightPanel({ onKeySaved }) {
 
   useEffect(() => {
     load();
+    syncSharedHistory().then((changed) => changed && setHistoryTick((n) => n + 1));
     const fromPage = readPageCapacity();
     if (fromPage) setSetting('capacity', fromPage);
     if (apiKey) {
@@ -87,7 +89,7 @@ export default function FlightPanel({ onKeySaved }) {
   }, []);
 
   const plane = planeSetting === 'auto' ? travel?.setup?.best ?? 'standard' : planeSetting;
-  const history = useMemo(() => getStockHistory(), [data]);
+  const history = useMemo(() => getStockHistory(), [data, historyTick]);
   const meds = prices?.meds ?? NO_PRICES;
 
   function choosePlane(value) {

@@ -5,12 +5,17 @@
 // two updates; the gaps between restocks give a rough cycle. The longer the script has been running, the better the
 // estimates, and they are only ever as precise as YATA's updates, which is about an hour.
 
-const KEEP_S = 4 * 24 * 3600; // how long a point is kept
+const KEEP_S = 7 * 24 * 3600; // how long a point is kept in a browser (the shared collector keeps 14 days)
 const MAX_POINTS = 200; // per item and country
 const RESTOCK_CLUSTER_S = 2 * 3600; // rises this close together are one restock
 
-/** history: { [country]: { [itemId]: [[unixTime, quantity], ...] } }. Returns a new history with this update added. */
-export function recordObservations(history, countries) {
+const LIMITS = { keepS: KEEP_S, maxPoints: MAX_POINTS };
+
+/**
+ * history: { [country]: { [itemId]: [[unixTime, quantity], ...] } }. Returns a new history with this update added.
+ * `limits` ({ keepS, maxPoints }) lets the shared collector keep longer than a browser does.
+ */
+export function recordObservations(history, countries, limits = LIMITS) {
   const out = { ...history };
   for (const [key, c] of Object.entries(countries ?? {})) {
     if (!c?.update) continue; // no data for this country yet
@@ -19,21 +24,41 @@ export function recordObservations(history, countries) {
     const present = new Set();
     for (const s of c.stocks ?? []) {
       present.add(String(s.id));
-      country[s.id] = append(country[s.id], t, s.quantity);
+      country[s.id] = append(country[s.id], t, s.quantity, limits);
     }
     // An item we have seen before that is missing now is out of stock.
-    for (const id of Object.keys(country)) if (!present.has(id)) country[id] = append(country[id], t, 0);
+    for (const id of Object.keys(country)) if (!present.has(id)) country[id] = append(country[id], t, 0, limits);
     out[key] = country;
   }
   return out;
 }
 
-function append(series = [], t, q) {
+function append(series = [], t, q, { keepS, maxPoints } = LIMITS) {
   const last = series[series.length - 1];
   if (last && t <= last[0]) return series; // not newer than what we hold
   const next = [...series, [t, q]];
-  const cutoff = t - KEEP_S;
-  return next.filter((p) => p[0] >= cutoff).slice(-MAX_POINTS);
+  const cutoff = t - keepS;
+  return next.filter((p) => p[0] >= cutoff).slice(-maxPoints);
+}
+
+/**
+ * Joins two histories (this browser's and the shared one). A point is identified by its time, so the same update
+ * seen by both is kept once. The result is trimmed the same way a recording is.
+ */
+export function mergeHistory(a, b, limits = LIMITS) {
+  const out = {};
+  for (const key of new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])) {
+    out[key] = {};
+    const ids = new Set([...Object.keys(a?.[key] ?? {}), ...Object.keys(b?.[key] ?? {})]);
+    for (const id of ids) {
+      const byTime = new Map();
+      for (const p of [...(b?.[key]?.[id] ?? []), ...(a?.[key]?.[id] ?? [])]) byTime.set(p[0], p); // ours win a tie
+      const sorted = [...byTime.values()].sort((x, y) => x[0] - y[0]);
+      const newest = sorted.length ? sorted[sorted.length - 1][0] : 0;
+      out[key][id] = sorted.filter((p) => p[0] >= newest - limits.keepS).slice(-limits.maxPoints);
+    }
+  }
+  return out;
 }
 
 const median = (xs) => {

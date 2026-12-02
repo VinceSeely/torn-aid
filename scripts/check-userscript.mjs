@@ -37,6 +37,12 @@ if (hasUpdate !== hasDownload) {
   process.exit(1);
 }
 
+// A build that points at the gist reads its shared stock history from there, which needs permission.
+if (hasDownload && !/@connect\s+gist\.githubusercontent\.com/.test(block)) {
+  console.error(`FAIL: ${path} is published to a gist but lacks @connect gist.githubusercontent.com`);
+  process.exit(1);
+}
+
 // Guard against the bundle accidentally calling fetch directly. Requests must go through GM_xmlhttpRequest.
 if (/\bfetch\(\s*['"`]https?:\/\/(yata\.yt|api\.torn\.com|ffscouter\.com)/.test(source)) {
   console.error(`FAIL: ${path} calls fetch() on an external API; use GM_xmlhttpRequest so @connect applies`);

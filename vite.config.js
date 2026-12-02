@@ -10,7 +10,11 @@ const version = process.env.TORN_AID_VERSION || '0.1.0';
 const FILE = 'torn-aid.user.js';
 const META = 'torn-aid.meta.js';
 
+const historyUrl = gistBase ? `${gistBase}/stock-history.json` : '';
+
 export default defineConfig({
+  // The shared stock history file the hourly collector writes; empty in a local build, which then only keeps its own.
+  define: { __TORN_AID_HISTORY_URL__: JSON.stringify(historyUrl) },
   plugins: [
     react(),
     monkey({
@@ -22,7 +26,7 @@ export default defineConfig({
         description: 'Torn City companion: flight planner, war targets with fair fight, hospital alerts, war bar, chain targets and chain timer.',
         match: ['https://www.torn.com/*'],
         grant: ['GM_xmlhttpRequest', 'GM_getValue', 'GM_setValue'],
-        connect: ['yata.yt', 'api.torn.com', 'ffscouter.com'],
+        connect: ['yata.yt', 'api.torn.com', 'ffscouter.com', ...(gistBase ? ['gist.githubusercontent.com'] : [])],
         'run-at': 'document-end',
         ...(gistBase && { downloadURL: `${gistBase}/${FILE}`, updateURL: `${gistBase}/${META}` }),
       },

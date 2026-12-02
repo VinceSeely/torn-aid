@@ -37,10 +37,20 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 
 ### Refill estimates and the item view
 
-- **History:** YATA only publishes the stock as it is now (refreshed about hourly), so it has no history to fetch. Torn Aid records every YATA update in your browser (4 days kept) and works out refills from that. A restock is a rise in quantity between two updates; the gaps between restocks give the cycle. It starts empty, so each item says **Learning** until it has seen enough, and it needs a few restock cycles before the estimates settle. It only collects while the script is running, so the more you browse Torn the better it gets. Estimates are only as precise as YATA's updates, about an hour.
+- **History:** YATA only publishes the stock as it is now (refreshed about hourly), so it has no history to fetch. Torn Aid records every YATA update in your browser (7 days kept) and works out refills from that. A restock is a rise in quantity between two updates; the gaps between restocks give the cycle. Alone it starts empty, so each item says **Learning** until it has seen enough, and it only collects while the script is running. The shared history below fixes that. Estimates are only as precise as YATA's updates, about an hour.
 - **Status line:** under each item in the Stock table, for example "restocked 1h 00m ago · next ~2h 00m · empties ~1h 20m", or "restock overdue by 10m", or "out for 2h 00m".
 - **Item view:** click any item in the Stock table, or in a route plan, to open it. It shows every country that sells it, ranked by net profit per hour of flying, with the flight time, cost, stock now and the stock expected when you land (from the pace it has been selling at). The best country gets a plain recommendation: leave now, or **leave in N minutes** to land just after the expected restock, or a warning when a restock looks overdue or no cycle has been seen yet.
 - **Bring medical supplies?** The advice goes by how long you would wait abroad. Time in the air is safe, so landing with stock and leaving at once means no; a wait longer than your limit (default 15 minutes, change it in Settings) means yes; and when the restock time is unknown it says maybe. The item list is quoted from Torn's own description of your Ipecac and first aid kit items, so you can see what they do. This is a simple rule of mine; tell me if yours is different.
+
+### Shared stock history (no server)
+
+A GitHub Actions workflow, `.github/workflows/collect-stock.yml`, runs once an hour and adds YATA's current export to `stock-history.json` in the same gist the script is published to (14 days kept). The script reads that file (at most every 30 minutes) and merges it into its own history, so refill estimates work from the first day, and everyone using the script sees the same data. It needs only the `GIST_TOKEN` secret that publishing already uses, and does nothing without it.
+
+- **Why hourly:** YATA rebuilds its export at most once an hour (its code caches it for 3600 seconds), so polling every minute or every 5 minutes would see the same data a few minutes earlier. GitHub's free cron cannot go under 5 minutes anyway, and it is best-effort, so runs are often late. On a private repo the free plan gives about 2,000 Actions minutes a month and each run bills at least one, so hourly (about 720) fits, while every 5 minutes (about 8,600) would not. Move the collector to a public repo if you ever want a faster schedule.
+- **YATA:** the collector makes one request an hour, with a plain `User-Agent` of `torn-aid-stock-collector (hourly)`. YATA's `robots.txt` disallows automated access and its terms for third-party use are still unconfirmed, so asking its owner is worth doing. To stop collecting, disable the workflow in the repo's Actions tab.
+- **Failures:** if YATA is down or answers oddly, the run reports a warning and the file is left as it was. Both workflows retry the push if they write to the gist at the same moment.
+- **Run it now:** Actions, Collect stock, Run workflow. Locally, `node scripts/collect-stock.mjs some-file.json` adds one update to a file.
+- **Not in a gist build:** a build made on your own machine has no shared history and keeps only its own.
 
 ### Your plane, capacity and ticket costs
 
@@ -132,7 +142,7 @@ How updates work: the built script carries `@downloadURL` and `@updateURL` point
 - `src/api/yata.js`: reads YATA's foreign-stock export, with a client-side cache and stale fallback.
 - `src/planner/rank.js`: pure ranking logic (profit = units × (market − abroad cost)), tested in `test/`.
 - `src/war/targets.js`: pure logic that turns a faction's member list into ranked targets, tested in `test/`.
-- `src/stock/history.js`, `trip.js`, `status.js`: recorded stock history and refill estimates, per-item trip advice, and the status wording. `src/api/travelSetup.js`: detects private jet and airstrip from your account. `src/planner/categories.js`: item categories and the filter. `src/planner/plan.js`, `src/data/flights.js`: the route planner and flight times. `src/core/page.js` reads cash and carry from Torn's page.
+- `scripts/collect-stock.mjs`: the hourly collector. `src/stock/history.js`, `trip.js`, `status.js`: recorded stock history and refill estimates, per-item trip advice, and the status wording. `src/api/travelSetup.js`: detects private jet and airstrip from your account. `src/planner/categories.js`: item categories and the filter. `src/planner/plan.js`, `src/data/flights.js`: the route planner and flight times. `src/core/page.js` reads cash and carry from Torn's page.
 - `src/war/war.js`, `ff.js`, `alerts.js`, `chain.js`: pure logic for the ranked war and war bar, fair fight ranking, hospital alerts and the chain timer and its alerts.
 - `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.

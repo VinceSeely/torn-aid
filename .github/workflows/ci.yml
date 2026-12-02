@@ -61,5 +61,10 @@ jobs:
           git add torn-aid.user.js torn-aid.meta.js
           git diff --cached --quiet && { echo "No changes to publish."; exit 0; }
           git commit --quiet -m "Release 0.1.${{ github.run_number }} from ${GITHUB_SHA::7}"
-          git push --quiet origin HEAD
-          echo "Published 0.1.${{ github.run_number }} to the gist."
+          # The hourly stock collector writes to this gist too, so pull and retry if it got there first.
+          for attempt in 1 2 3; do
+            git push --quiet origin HEAD && { echo "Published 0.1.${{ github.run_number }} to the gist."; exit 0; }
+            git pull --rebase --quiet
+          done
+          echo "Could not push to the gist after 3 tries." >&2
+          exit 1

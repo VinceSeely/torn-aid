@@ -22,8 +22,8 @@ test('an item that disappears from the list is recorded as out of stock', () => 
 test('countries with no data (update 0) are skipped, and old points are dropped', () => {
   let h = recordObservations({}, { mex: { update: 0, stocks: [] }, cay: { update: T0, stocks: [{ id: 1, quantity: 1 }] } });
   assert.equal(h.mex, undefined);
-  h = recordObservations(h, { cay: { update: T0 + 5 * 24 * H, stocks: [{ id: 1, quantity: 2 }] } });
-  assert.deepEqual(h.cay[1], [[T0 + 5 * 24 * H, 2]]); // the day-0 point is more than 4 days old
+  h = recordObservations(h, { cay: { update: T0 + 8 * 24 * H, stocks: [{ id: 1, quantity: 2 }] } });
+  assert.deepEqual(h.cay[1], [[T0 + 8 * 24 * H, 2]]); // the day-0 point is more than 7 days old
 });
 
 // stock refills to 100 every 4 hours and sells down about 10 an hour
@@ -59,4 +59,25 @@ test('out of stock reports since when, and no data reports nothing', () => {
   assert.equal(a.outSince, T0 + H);
   const none = analyseItem([], T0);
   assert.deepEqual([none.current, none.observations, none.nextRestockAt], [null, 0, null]);
+});
+
+import { mergeHistory } from '../src/stock/history.js';
+
+test('merging keeps each update once, in time order, from both sides', () => {
+  const ours = { mex: { 1: [[T0, 50], [T0 + 2 * H, 30]] } };
+  const shared = { mex: { 1: [[T0, 50], [T0 + H, 40]], 2: [[T0, 9]] }, cay: { 3: [[T0, 7]] } };
+  const merged = mergeHistory(ours, shared);
+  assert.deepEqual(merged.mex[1], [[T0, 50], [T0 + H, 40], [T0 + 2 * H, 30]]);
+  assert.deepEqual(merged.mex[2], [[T0, 9]]);
+  assert.deepEqual(merged.cay[3], [[T0, 7]]);
+  assert.deepEqual(mergeHistory({}, {}), {});
+  assert.deepEqual(mergeHistory(undefined, ours).mex[1].length, 2);
+});
+
+test('longer limits keep older points, and the cap applies after merging', () => {
+  const old = [[T0, 1], [T0 + 7 * 24 * H, 2]];
+  assert.equal(recordObservations({ mex: { 1: old } }, { mex: { update: T0 + 8 * 24 * H, stocks: [{ id: 1, quantity: 3 }] } }, { keepS: 14 * 24 * H, maxPoints: 400 }).mex[1].length, 3);
+  assert.equal(recordObservations({ mex: { 1: old } }, { mex: { update: T0 + 8 * 24 * H, stocks: [{ id: 1, quantity: 3 }] } }).mex[1].length, 2); // default 7 days drops day 0
+  const many = Array.from({ length: 10 }, (_, i) => [T0 + i * H, i]);
+  assert.equal(mergeHistory({ m: { 1: many } }, {}, { keepS: 99 * H, maxPoints: 4 }).m[1].length, 4);
 });

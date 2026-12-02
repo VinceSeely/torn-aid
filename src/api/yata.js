@@ -3,7 +3,7 @@
 // which returns { stocks: { <country_key>: { update, stocks: [{ id, name, quantity, cost }] } }, timestamp }.
 // The server caches this payload for one hour, so polling faster gains nothing.
 import { cached, getJson, getStored, setStored } from '../core/gm.js';
-import { recordObservations } from '../stock/history.js';
+import { mergeHistory, recordObservations } from '../stock/history.js';
 
 export const YATA_EXPORT_URL = 'https://yata.yt/api/v1/travel/export/';
 const CACHE_KEY = 'foreign_stock_v1';
@@ -17,6 +17,11 @@ export function parseForeignStock(payload) {
 }
 
 const HISTORY_KEY = 'stock_history_v1';
+
+// Set at build time (see vite.config.js): where the hourly collector publishes the shared history. Empty means none.
+const SHARED_URL = typeof __TORN_AID_HISTORY_URL__ === 'string' ? __TORN_AID_HISTORY_URL__ : '';
+const SYNC_KEY = 'shared_history_synced_at';
+const SYNC_EVERY_MS = 30 * 60 * 1000;
 
 /** The stock history this browser has recorded: { country: { itemId: [[time, quantity], ...] } }. */
 export const getStockHistory = () => getStored(HISTORY_KEY, {});
@@ -35,4 +40,21 @@ export function getForeignStock() {
     } catch {}
     return { countries, serverTimestamp: payload.timestamp ?? null };
   });
+}
+
+/**
+ * Brings in the shared history the collector keeps in the gist, so refill estimates have data from day one. Looked at
+ * every 30 minutes at most; any failure just waits for the next time. Resolves true when new history was merged in.
+ */
+export async function syncSharedHistory() {
+  if (!SHARED_URL || Date.now() - getStored(SYNC_KEY, 0) < SYNC_EVERY_MS) return false;
+  setStored(SYNC_KEY, Date.now()); // before the request, so a failure also waits
+  try {
+    const shared = await getJson(SHARED_URL, 'Shared stock history');
+    if (!shared || typeof shared !== 'object' || Array.isArray(shared)) return false;
+    setStored(HISTORY_KEY, mergeHistory(getStockHistory(), shared));
+    return true;
+  } catch {
+    return false;
+  }
 }
