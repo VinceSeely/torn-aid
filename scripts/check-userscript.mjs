@@ -29,6 +29,14 @@ if (missing.length) {
   process.exit(1);
 }
 
+// Update links only work as a pair: Tampermonkey checks @updateURL, then installs from @downloadURL.
+const hasUpdate = /@updateURL\s+https:\/\//.test(block);
+const hasDownload = /@downloadURL\s+https:\/\//.test(block);
+if (hasUpdate !== hasDownload) {
+  console.error(`FAIL: ${path} has only one of @updateURL and @downloadURL`);
+  process.exit(1);
+}
+
 // Guard against the bundle accidentally calling fetch directly. Requests must go through GM_xmlhttpRequest.
 if (/\bfetch\(\s*['"`]https?:\/\/(yata\.yt|api\.torn\.com|ffscouter\.com)/.test(source)) {
   console.error(`FAIL: ${path} calls fetch() on an external API; use GM_xmlhttpRequest so @connect applies`);

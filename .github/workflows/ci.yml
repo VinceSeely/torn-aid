@@ -9,6 +9,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Every run gets a higher version, so Tampermonkey sees each push to main as an update.
+      TORN_AID_VERSION: 0.1.${{ github.run_number }}
+      # Only set when the GIST_ID repository variable exists; adds @downloadURL and @updateURL to the script.
+      TORN_AID_GIST_BASE: ${{ vars.GIST_ID && format('https://gist.githubusercontent.com/{0}/{1}/raw', github.repository_owner, vars.GIST_ID) || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,4 +37,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: torn-aid-userscript
-          path: dist/torn-aid.user.js
+          path: |
+            dist/torn-aid.user.js
+            dist/torn-aid.meta.js
+
+      # Publishes the built script to the gist. Skipped on pull requests and until GIST_ID and GIST_TOKEN are set.
+      - name: Publish to gist
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GIST_ID: ${{ vars.GIST_ID }}
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+        run: |
+          if [ -z "$GIST_ID" ] || [ -z "$GIST_TOKEN" ]; then
+            echo "GIST_ID or GIST_TOKEN not set; skipping gist publish."
+            exit 0
+          fi
+          git clone --quiet "https://${{ github.repository_owner }}:${GIST_TOKEN}@gist.github.com/${GIST_ID}.git" gist
+          cp dist/torn-aid.user.js dist/torn-aid.meta.js gist/
+          cd gist
+          git config user.name "torn-aid CI"
+          git config user.email "ci@users.noreply.github.com"
+          git add torn-aid.user.js torn-aid.meta.js
+          git diff --cached --quiet && { echo "No changes to publish."; exit 0; }
+          git commit --quiet -m "Release 0.1.${{ github.run_number }} from ${GITHUB_SHA::7}"
+          git push --quiet origin HEAD
+          echo "Published 0.1.${{ github.run_number }} to the gist."

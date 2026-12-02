@@ -16,6 +16,7 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 2. Get `torn-aid.user.js`, either way:
    - Download the `torn-aid-userscript` artifact from the latest successful run on the repo's GitHub Actions page and unzip it.
    - Or build it yourself with `npm ci && npm run build`. The file is `dist/torn-aid.user.js`.
+   - Or, once the gist below is set up, open its install link (`https://gist.githubusercontent.com/<you>/<gist id>/raw/torn-aid.user.js`). Tampermonkey offers to install it and then updates it by itself.
 3. Open the file in your userscript manager (in Tampermonkey: Dashboard, Utilities, import from file, or create a new script and paste it in) and install it.
 4. The first time it makes a request, Tampermonkey asks to allow connections to `yata.yt`, `api.torn.com` and `ffscouter.com`. Allow both, or the panel can't load data.
 
@@ -79,6 +80,18 @@ While a ranked war is on, a strip under the panel shows both scores, the lead (o
 
 - The profit figure is an estimate. It uses Torn's average market value, not the cheapest current listing, and ignores travel costs and any selling fees.
 - Your keys stay in the userscript manager's storage in your browser. The Torn key goes only to `api.torn.com`, in a request header. The FFScouter key goes only to `ffscouter.com`, in the URL, because that is the only way it accepts keys.
+
+## Publishing to a gist
+
+CI can publish every build on `main` to a gist, so you install from one link and Tampermonkey updates itself. The repo is private, so its own raw links would not work for Tampermonkey. Set it up once:
+
+1. Create a gist at https://gist.github.com with one file named `torn-aid.user.js` (any placeholder text). A secret gist is unlisted but readable by anyone who has the link. Copy the id from its URL.
+2. Create a classic personal access token with only the `gist` scope (fine-grained tokens cannot write gists): GitHub, Settings, Developer settings, Personal access tokens, Tokens (classic).
+3. In this repo, Settings, Secrets and variables, Actions: add a **secret** named `GIST_TOKEN` with the token, and a **variable** named `GIST_ID` with the gist id.
+4. Push to `main`, or re-run the latest workflow. The "Publish to gist" step uploads `torn-aid.user.js` and `torn-aid.meta.js`.
+5. Install from `https://gist.githubusercontent.com/<your username>/<gist id>/raw/torn-aid.user.js`.
+
+How updates work: with `GIST_ID` set, the built script carries `@downloadURL` and `@updateURL` pointing at the gist, and its version is `0.1.<run number>`, which rises on every CI run. Tampermonkey checks the small `.meta.js` file, sees a higher version, and installs the new script. Until `GIST_ID` is set, the version stays `0.1.0` and there are no update links, so builds from your own machine are unchanged. Without the secret and variable, the publish step is skipped.
 
 ## Layout
 
