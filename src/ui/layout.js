@@ -22,3 +22,10 @@ export const panelSx = {
 };
 
 export const stripSx = { p: 1, width: WIDTH, maxWidth: '100%', boxSizing: 'border-box' };
+
+// Keeps table cells centred on one line and apart from each other, whatever the host page's own table styles do
+// (Torn's CSS otherwise let the item name and its numbers drift apart, and numbers run together).
+export const tableSx = {
+  '& .MuiTableCell-root': { verticalAlign: 'middle', px: 1, py: 0.75 },
+  '& .MuiTableCell-alignRight': { whiteSpace: 'nowrap' },
+};

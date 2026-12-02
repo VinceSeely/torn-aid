@@ -8,6 +8,7 @@ import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES } from '../data/flights.js';
 import { groupTrips, planRoute } from '../planner/plan.js';
 import ItemImage from './ItemImage.jsx';
+import { tableSx } from './layout.js';
 
 const fmt = (n) => Math.round(n).toLocaleString();
 const money = (n) => `$${fmt(n)}`;
@@ -83,7 +84,7 @@ export default function PlanTab({ countries, prices }) {
             {plan.minutesLeft > 0 ? ` (${duration(plan.minutesLeft)} spare)` : ''}: about <b>{money(plan.totalProfit)}</b> profit.
             {' '}Cash {money(plan.startMoney)} to {money(plan.endMoney)}.
           </Alert>
-          <Table size="small">
+          <Table size="small" sx={tableSx}>
             <TableHead>
               <TableRow>
                 <TableCell>Go to</TableCell>

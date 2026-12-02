@@ -13,6 +13,7 @@ const DEFAULTS = {
   ff_min: 0, // fair fight range you want to hit (0 = no limit): filters War and Chain, and is the target search range
   ff_max: 0,
   view: 'flights',
+  item_types: [], // flights: item categories to show (empty = all)
   plan_hours: 2, // flight planner: time to spend
   plan_plane: 'standard',
   plan_restock: false, // assume stock refills between trips

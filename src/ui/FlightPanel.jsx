@@ -19,13 +19,15 @@ import {
 } from '@mui/material';
 import { getForeignStock } from '../api/yata.js';
 import { getMarketPrices } from '../api/torn.js';
-import { getSetting } from '../core/settings.js';
+import { getSetting, setSetting } from '../core/settings.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
+import CategoryFilter from './CategoryFilter.jsx';
 import ItemImage from './ItemImage.jsx';
 import PlanTab from './PlanTab.jsx';
 import { COUNTRIES } from '../data/countries.js';
+import { filterByCategory, filterCountries } from '../planner/categories.js';
 import { rankStock } from '../planner/rank.js';
-import { panelSx } from './layout.js';
+import { panelSx, tableSx } from './layout.js';
 
 const NO_PRICES = {};
 
@@ -45,6 +47,7 @@ export default function FlightPanel({ onKeySaved }) {
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState('stock'); // 'stock' (per country) or 'plan' (routes from your cash and time)
   const [country, setCountry] = useState(Object.keys(COUNTRIES)[0]);
+  const [categories, setCategories] = useState(() => getSetting('item_types'));
   const apiKey = getSetting('api_key');
   const capacity = getSetting('capacity');
 
@@ -69,12 +72,22 @@ export default function FlightPanel({ onKeySaved }) {
   }, []);
 
   const marketPrices = prices?.prices ?? NO_PRICES;
+  const itemTypes = prices?.types ?? NO_PRICES;
+
+  function chooseCategories(next) {
+    setCategories(next);
+    setSetting('item_types', next);
+  }
 
   const countryData = data?.countries?.[country];
 
   const rows = useMemo(
-    () => (countryData ? rankStock(countryData.stocks, { capacity, marketPrices }) : []),
-    [countryData, capacity, marketPrices],
+    () => (countryData ? rankStock(filterByCategory(countryData.stocks, itemTypes, categories), { capacity, marketPrices }) : []),
+    [countryData, capacity, marketPrices, itemTypes, categories],
+  );
+  const planCountries = useMemo(
+    () => filterCountries(data?.countries, itemTypes, categories),
+    [data, itemTypes, categories],
   );
 
   return (
@@ -101,7 +114,14 @@ export default function FlightPanel({ onKeySaved }) {
         <ToggleButton value="plan">Plan a route</ToggleButton>
       </ToggleButtonGroup>
 
-      {mode === 'plan' && <PlanTab countries={data?.countries} prices={marketPrices} />}
+      <CategoryFilter selected={categories} onChange={chooseCategories} disabled={Object.keys(itemTypes).length === 0} />
+      {Object.keys(itemTypes).length === 0 && prices === null && (
+        <Typography variant="caption" color="text.secondary" display="block" mb={1}>
+          Item types arrive with market prices, so the filter needs your Torn API key.
+        </Typography>
+      )}
+
+      {mode === 'plan' && <PlanTab countries={planCountries} prices={marketPrices} />}
 
       {mode === 'stock' && (<>
       <Tabs
@@ -122,13 +142,13 @@ export default function FlightPanel({ onKeySaved }) {
       {rows.length === 0 && countryData && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           {prices
-            ? 'None of the items here have a market value.'
+            ? (categories.length ? 'No items here match the types you picked.' : 'None of the items here have a market value.')
             : 'No ranked items yet. Market prices are needed to estimate profit.'}
         </Typography>
       )}
 
       {rows.length > 0 && (
-        <Table size="small">
+        <Table size="small" sx={tableSx}>
           <TableHead>
             <TableRow>
               <TableCell>Item</TableCell>
