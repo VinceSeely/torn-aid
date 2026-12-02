@@ -151,6 +151,7 @@ How updates work: the built script carries `@downloadURL` and `@updateURL` point
 - `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.
 - `src/core/settings.js`, `notify.js`: the player's settings and the alert beep.
+- `src/main.jsx` raises MUI's menu, tooltip and notice layers above the widget (it floats at z-index 99999 over Torn) and stops menus locking the page scroll, so dropdowns appear on top.
 - `src/ui/`: `layout.js` (shared sizes that fit any window), `useDraggable.js` (moving the widget), `PlanTab`, `FfFilter`, `ItemImage`, `CategoryFilter`, `ItemDetail`, `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
