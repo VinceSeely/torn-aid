@@ -11,6 +11,7 @@ import { formatClock } from '../war/chain.js';
 import { useChain } from '../war/useChain.js';
 import { useWarData } from '../war/useWarData.js';
 import ChainTimer from './ChainTimer.jsx';
+import { stripSx } from './layout.js';
 
 export default function App() {
   const [view, setView] = useState(() => getSetting('view'));
@@ -55,7 +56,7 @@ export default function App() {
   const chainLabel = chain.phase === 'running' ? formatClock(chain.secondsLeft) : `cooldown ${formatClock(chain.cooldownLeft)}`;
 
   return (
-    <Stack spacing={1} alignItems="flex-start">
+    <Stack spacing={1} alignItems="flex-start" sx={{ maxWidth: '100%' }}>
       {collapsed ? (
         // Folded down: alerts and polling carry on, since they live in the hooks above.
         <Button size="small" variant="contained" color={chainRunning ? 'success' : 'inherit'} onClick={toggleCollapsed} sx={{ bgcolor: chainRunning ? undefined : 'background.paper' }}>
@@ -66,11 +67,11 @@ export default function App() {
           {panel}
           <WarBar war={war.war} now={war.now} />
           {chainRunning && view !== 'chain' && (
-            <Paper elevation={3} sx={{ p: 1, width: 480 }}><ChainTimer chain={chain} /></Paper>
+            <Paper elevation={3} sx={stripSx}><ChainTimer chain={chain} /></Paper>
           )}
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}>
             <Button size="small" onClick={toggleCollapsed} title="Collapse" sx={{ bgcolor: 'background.paper', minWidth: 0 }}>▾</Button>
-            <ToggleButtonGroup size="small" exclusive value={view} onChange={choose} color="primary" sx={{ bgcolor: 'background.paper' }}>
+            <ToggleButtonGroup size="small" exclusive value={view} onChange={choose} color="primary" sx={{ bgcolor: 'background.paper', flexWrap: 'wrap' }}>
               <ToggleButton value="flights">Flights</ToggleButton>
               <ToggleButton value="war">War</ToggleButton>
               <ToggleButton value="chain">Chain</ToggleButton>

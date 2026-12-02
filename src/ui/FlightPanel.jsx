@@ -21,6 +21,7 @@ import { getSetting } from '../core/settings.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import { COUNTRIES } from '../data/countries.js';
 import { rankStock } from '../planner/rank.js';
+import { panelSx } from './layout.js';
 
 const NO_PRICES = {};
 
@@ -72,7 +73,7 @@ export default function FlightPanel({ onKeySaved }) {
   );
 
   return (
-    <Paper elevation={3} sx={{ p: 2, width: 480, maxHeight: '80vh', overflow: 'auto' }}>
+    <Paper elevation={3} sx={panelSx}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
         <Typography variant="h6">Flight inventory</Typography>
         <Button size="small" onClick={() => load()} disabled={loading}>

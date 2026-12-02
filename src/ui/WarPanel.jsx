@@ -3,6 +3,7 @@ import { getSetting } from '../core/settings.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import { ffColor } from '../war/ff.js';
 import { attackUrl, formatCountdown } from '../war/targets.js';
+import { panelSx } from './layout.js';
 
 function Status({ row }) {
   if (row.attackable) return <Chip size="small" color="success" label="Okay" />;
@@ -16,7 +17,7 @@ export default function WarPanel({ war, onKeySaved }) {
   const held = rows.some((r) => r.secondsLeft != null);
 
   return (
-    <Paper elevation={3} sx={{ p: 2, width: 480, maxHeight: '80vh', overflow: 'auto' }}>
+    <Paper elevation={3} sx={panelSx}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
         <Typography variant="h6">War targets{enemy ? `: ${enemy.name}` : ''}</Typography>
         <Stack direction="row" spacing={1}>

@@ -23,6 +23,7 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 ### First run
 
 1. Open any page on `https://www.torn.com/`. A dark panel appears in the bottom-left corner, with buttons underneath: **Flights**, **War**, **Chain** and **Settings**. Click the active button again to hide the panel.
+   - **Sizing:** the widget fits the window it is open in. Panels are at most 480 px wide and never wider than the window, they scroll inside themselves instead of running off the top, and on narrow windows (phones) the tables tighten up so every column stays visible. It sits 56 px above the bottom edge to clear Torn's own bottom bar.
    - The **▾** button at the left of the buttons collapses the whole widget to a small **Torn Aid** tab. Click the tab to open it again. While collapsed it still polls and raises alerts, and the tab shows the chain count and timer while a chain is running. Your choice is remembered.
 2. The first time, Flights, War and Chain each show a **Torn API key** box. Paste your key and click Save. A notice at the top-left tells you at once whether the key works and which faction it found. A key that fails the faction check is still saved, because Flights needs only a Public key.
 3. For everything else, open **Settings** and enter:
@@ -108,7 +109,7 @@ How updates work: the built script carries `@downloadURL` and `@updateURL` point
 - `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.
 - `src/core/settings.js`, `notify.js`: the player's settings and the alert beep.
-- `src/ui/`: `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
+- `src/ui/`: `layout.js` (shared sizes that fit any window), `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
 - `vite.config.js`: builds `torn-aid.user.js` through `vite-plugin-monkey`.

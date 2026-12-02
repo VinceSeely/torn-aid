@@ -6,6 +6,7 @@ import { ffColor, rankForChain } from '../war/ff.js';
 import { attackUrl } from '../war/targets.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import ChainTimer from './ChainTimer.jsx';
+import { panelSx } from './layout.js';
 
 /**
  * Chain targets. During a ranked war these are the war enemy's members who can be hit right now, best first,
@@ -37,7 +38,7 @@ export default function ChainPanel({ war, chain, onKeySaved }) {
   const rows = atWar ? warRows : found.list;
 
   return (
-    <Paper elevation={3} sx={{ p: 2, width: 480, maxHeight: '80vh', overflow: 'auto' }}>
+    <Paper elevation={3} sx={panelSx}>
       <Typography variant="h6" mb={1}>Chain targets</Typography>
       {!getSetting('api_key') && <ApiKeyPrompt onSaved={onKeySaved} />}
       {chain.phase !== 'none' && <Stack mb={1}><ChainTimer chain={chain} large /></Stack>}

@@ -7,7 +7,15 @@ const theme = createTheme({ palette: { mode: 'dark' } });
 
 const host = document.createElement('div');
 host.id = 'torn-aid-root';
-Object.assign(host.style, { position: 'fixed', left: '16px', bottom: '16px', zIndex: '99999' });
+// bottom: 56px keeps clear of Torn's own bottom bar; max sizes keep the widget inside any window.
+Object.assign(host.style, {
+  position: 'fixed',
+  left: '16px',
+  bottom: '56px',
+  maxWidth: 'calc(100vw - 32px)',
+  maxHeight: 'calc(100dvh - 72px)',
+  zIndex: '99999',
+});
 document.body.appendChild(host);
 
 createRoot(host).render(

@@ -1,4 +1,5 @@
 import { LinearProgress, Paper, Stack, Typography } from '@mui/material';
+import { stripSx } from './layout.js';
 import { warSummary } from '../war/war.js';
 import { formatCountdown } from '../war/targets.js';
 
@@ -9,7 +10,7 @@ export default function WarBar({ war, now }) {
   if (!war) return null;
   const s = warSummary(war, now);
   return (
-    <Paper elevation={3} sx={{ p: 1, width: 480 }}>
+    <Paper elevation={3} sx={stripSx}>
       {s.phase === 'upcoming' ? (
         <Typography variant="body2">War against <b>{war.enemy.name}</b> starts in {formatCountdown(s.startsIn)}</Typography>
       ) : (

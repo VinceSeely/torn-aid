@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { saveApiKey } from '../api/torn.js';
 import { getSetting, setSetting } from '../core/settings.js';
+import { panelSx } from './layout.js';
 
 const FIELDS = [
   { name: 'api_key', label: 'Torn API key (Public access)', type: 'password', help: 'Stored only in this browser. Sent only to api.torn.com.' },
@@ -29,7 +30,7 @@ export default function SettingsPanel({ onSaved }) {
   }
 
   return (
-    <Paper elevation={3} sx={{ p: 2, width: 480, maxHeight: '80vh', overflow: 'auto' }}>
+    <Paper elevation={3} sx={panelSx}>
       <Typography variant="h6" mb={1}>Settings</Typography>
       <Stack spacing={1.5}>
         {FIELDS.map((f) => (
