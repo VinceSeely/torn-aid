@@ -86,7 +86,7 @@ While a ranked war is on, a strip under the panel shows both scores, the lead (o
 
 ### Chain targets
 
-- **During a ranked war:** only the war enemy's members who are Okay, so the chain and the war push the same way. With an FFScouter key they are ranked best first: players estimated no stronger than you by the most respect, then stronger ones weakest first. Without a key they are sorted by level.
+- **Once a ranked war has started:** only the war enemy's members who are Okay, so the chain and the war push the same way. **Before the war starts**, Chain targets use the normal FFScouter search below and show a note with the countdown, then switch to the enemy when the war begins. (The War tab still shows the upcoming enemy, so you can scout them early.) With an FFScouter key they are ranked best first: players estimated no stronger than you by the most respect, then stronger ones weakest first. Without a key they are sorted by level.
 - **Outside a war:** FFScouter's target search, within your Min FF and Max FF (1 to 3 if you leave them empty), up to 50 players, cached for 5 minutes. It needs the FFScouter key.
 
 ### Chain timer and alerts

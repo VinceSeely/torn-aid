@@ -18,6 +18,9 @@ export function readWar(ranked, ourId, nowS) {
   };
 }
 
+/** True once the ranked war has actually started. Before that it is only upcoming. */
+export const warIsLive = (war, nowS) => Boolean(war) && war.start <= nowS;
+
 /** What the war bar shows. `phase` is 'upcoming' before the start time and 'live' after. */
 export function warSummary(war, nowS) {
   const lead = war.ours.score - war.enemy.score;

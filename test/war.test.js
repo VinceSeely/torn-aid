@@ -47,3 +47,13 @@ test('alerts fire for watched members whose timer ran out or who are already Oka
   assert.deepEqual(dueAlerts(rows, [1, 2, 3], NOW).map((r) => r.id), [1, 3]);
   assert.deepEqual(dueAlerts(rows, [], NOW), []);
 });
+
+import { warIsLive } from '../src/war/war.js';
+
+test('a war is live only once its start time has passed', () => {
+  const war = readWar(ranked, 1, NOW);
+  assert.equal(warIsLive(war, NOW), true);
+  assert.equal(warIsLive(readWar({ ...ranked, start: NOW + 120 }, 1, NOW), NOW), false);
+  assert.equal(warIsLive(readWar({ ...ranked, start: NOW + 120 }, 1, NOW), NOW + 120), true);
+  assert.equal(warIsLive(null, NOW), false);
+});

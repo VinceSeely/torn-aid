@@ -3,6 +3,8 @@ import { Alert, Button, Chip, Link, Paper, Stack, Table, TableBody, TableCell, T
 import { getTargets } from '../api/ffscouter.js';
 import { getSetting } from '../core/settings.js';
 import { ffColor, filterByFF, rankForChain } from '../war/ff.js';
+import { formatCountdown } from '../war/targets.js';
+import { warIsLive } from '../war/war.js';
 import { attackUrl } from '../war/targets.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import ChainTimer from './ChainTimer.jsx';
@@ -12,12 +14,13 @@ import { panelSx } from './layout.js';
 const wrap = { wordBreak: 'break-word' };
 
 /**
- * Chain targets. During a ranked war these are the war enemy's members who can be hit right now, best first,
- * so the chain and the war push the same way. With no war, FFScouter's target search is used instead.
+ * Chain targets. Once a ranked war has started these are the war enemy's members who can be hit right now, best first,
+ * so the chain and the war push the same way. Before it starts (or with no war), FFScouter's target search is used.
  * Your fair fight range (min and max) applies to both. Searching with no limits uses FF 1 to 3.
  */
 export default function ChainPanel({ war, chain, onKeySaved }) {
-  const atWar = war.enemy?.source === 'war';
+  const atWar = war.enemy?.source === 'war' && warIsLive(war.war, war.now);
+  const upcoming = war.war && !warIsLive(war.war, war.now) ? war.war : null;
   const ffKey = getSetting('ff_key');
   const [range, setRange] = useState(() => readRange(getSetting));
   const [found, setFound] = useState({ list: [], error: null });
@@ -33,7 +36,7 @@ export default function ChainPanel({ war, chain, onKeySaved }) {
 
   useEffect(() => {
     if (!atWar && ffKey) search();
-  }, [atWar]);
+  }, [atWar]); // switches back to the search if a war ends, and to the enemy list once one starts
 
   const warRows = useMemo(
     () => rankForChain(filterByFF(war.rows.filter((r) => r.attackable), limits)),
@@ -55,6 +58,11 @@ export default function ChainPanel({ war, chain, onKeySaved }) {
         </>
       ) : (
         <>
+          {upcoming && (
+            <Alert severity="info" sx={{ mb: 1 }}>
+              War against {upcoming.enemy.name} starts in {formatCountdown(upcoming.start - war.now)}. Chain targets switch to their members when it starts.
+            </Alert>
+          )}
           {!ffKey && <Alert severity="info" sx={{ mb: 1 }}>Add your FFScouter key in Settings to search for chain targets outside a war.</Alert>}
           <FfFilter range={range} onChange={setRange}>
             <Button variant="contained" size="small" onClick={search} disabled={!ffKey}>Search</Button>
