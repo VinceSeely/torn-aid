@@ -10,9 +10,13 @@ const DEFAULTS = {
   enemy_faction: '', // used when no ranked war is on
   chain_alert_at: 60, // seconds left that trigger the chain alert; 0 turns it off
   chain_min_hits: 10, // only chains this long raise alerts
-  min_ff: 2, // chain target search range outside a war
-  max_ff: 3,
+  ff_min: 0, // fair fight range you want to hit (0 = no limit): filters War and Chain, and is the target search range
+  ff_max: 0,
   view: 'flights',
+  plan_hours: 2, // flight planner: time to spend
+  plan_plane: 'standard',
+  plan_restock: false, // assume stock refills between trips
+  position: null, // { left, bottom } px from the window's left and bottom edges after the widget is dragged
   collapsed: false, // whole widget folded down to a small tab
   watched: [], // member ids with an "out of hospital" alert set
 };

@@ -16,6 +16,7 @@ export const panelSx = {
     p: 1.5,
     '& .MuiTableCell-root': { px: 0.5, py: 0.5, fontSize: '0.75rem' },
     '& .MuiChip-root': { fontSize: '0.7rem' },
+    '& .MuiButton-root': { minWidth: 0, px: 1 },
     '& .MuiTypography-h6': { fontSize: '1rem' },
   },
 };

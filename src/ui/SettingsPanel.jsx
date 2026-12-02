@@ -14,7 +14,7 @@ const FIELDS = [
   { name: 'my_faction', label: 'Your faction ID (optional)', type: 'text', help: 'Only needed if Torn will not tell us your faction from the key.' },
 ];
 
-export default function SettingsPanel({ onSaved }) {
+export default function SettingsPanel({ onSaved, onResetPosition }) {
   const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((f) => [f.name, String(getSetting(f.name) ?? '')])));
 
   function save() {
@@ -45,6 +45,7 @@ export default function SettingsPanel({ onSaved }) {
           />
         ))}
         <Button variant="contained" onClick={save}>Save</Button>
+        <Button size="small" onClick={onResetPosition}>Reset widget position</Button>
       </Stack>
     </Paper>
   );

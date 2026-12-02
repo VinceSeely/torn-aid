@@ -7,6 +7,8 @@ import {
   Paper,
   Stack,
   Tab,
+  ToggleButton,
+  ToggleButtonGroup,
   Table,
   TableBody,
   TableCell,
@@ -19,6 +21,7 @@ import { getForeignStock } from '../api/yata.js';
 import { getMarketPrices } from '../api/torn.js';
 import { getSetting } from '../core/settings.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
+import PlanTab from './PlanTab.jsx';
 import { COUNTRIES } from '../data/countries.js';
 import { rankStock } from '../planner/rank.js';
 import { panelSx } from './layout.js';
@@ -39,6 +42,7 @@ export default function FlightPanel({ onKeySaved }) {
   const [prices, setPrices] = useState(null);
   const [priceError, setPriceError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState('stock'); // 'stock' (per country) or 'plan' (routes from your cash and time)
   const [country, setCountry] = useState(Object.keys(COUNTRIES)[0]);
   const apiKey = getSetting('api_key');
   const capacity = getSetting('capacity');
@@ -91,6 +95,14 @@ export default function FlightPanel({ onKeySaved }) {
       {error && !data && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
       {priceError && <Alert severity="info" sx={{ mb: 1 }}>{priceError}</Alert>}
 
+      <ToggleButtonGroup size="small" exclusive fullWidth value={mode} onChange={(_, v) => v && setMode(v)} color="primary" sx={{ mb: 1 }}>
+        <ToggleButton value="stock">Stock</ToggleButton>
+        <ToggleButton value="plan">Plan a route</ToggleButton>
+      </ToggleButtonGroup>
+
+      {mode === 'plan' && <PlanTab countries={data?.countries} prices={marketPrices} />}
+
+      {mode === 'stock' && (<>
       <Tabs
         value={country}
         onChange={(_, value) => setCountry(value)}
@@ -138,6 +150,7 @@ export default function FlightPanel({ onKeySaved }) {
           </TableBody>
         </Table>
       )}
+      </>)}
     </Paper>
   );
 }

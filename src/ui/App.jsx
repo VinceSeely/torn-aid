@@ -12,8 +12,9 @@ import { useChain } from '../war/useChain.js';
 import { useWarData } from '../war/useWarData.js';
 import ChainTimer from './ChainTimer.jsx';
 import { stripSx } from './layout.js';
+import { useDraggable } from './useDraggable.js';
 
-export default function App() {
+export default function App({ host }) {
   const [view, setView] = useState(() => getSetting('view'));
   const [version, setVersion] = useState(0); // bumps when settings are saved
   const [toast, setToast] = useState(null);
@@ -24,6 +25,7 @@ export default function App() {
     alertUser();
     setToast({ message, severity, sticky, key: Date.now() });
   }, []);
+  const drag = useDraggable(host);
   const war = useWarData(version, onAlert);
   const chain = useChain(version, war.now, onAlert);
 
@@ -49,7 +51,7 @@ export default function App() {
     flights: <FlightPanel key={version} onKeySaved={keySaved} />,
     war: <WarPanel war={war} onKeySaved={keySaved} />,
     chain: <ChainPanel war={war} chain={chain} key={version} onKeySaved={keySaved} />,
-    settings: <SettingsPanel onSaved={() => { setVersion((v) => v + 1); choose(null, 'war'); }} />,
+    settings: <SettingsPanel onResetPosition={drag.reset} onSaved={() => { setVersion((v) => v + 1); choose(null, 'war'); }} />,
   }[view];
 
   const chainRunning = chain.phase !== 'none';
@@ -59,7 +61,7 @@ export default function App() {
     <Stack spacing={1} alignItems="flex-start" sx={{ maxWidth: '100%' }}>
       {collapsed ? (
         // Folded down: alerts and polling carry on, since they live in the hooks above.
-        <Button size="small" variant="contained" color={chainRunning ? 'success' : 'inherit'} onClick={toggleCollapsed} sx={{ bgcolor: chainRunning ? undefined : 'background.paper' }}>
+        <Button size="small" variant="contained" color={chainRunning ? 'success' : 'inherit'} onClick={() => !drag.wasDragged() && toggleCollapsed()} {...drag.handlers} title="Click to open, drag to move" sx={{ bgcolor: chainRunning ? undefined : 'background.paper', touchAction: 'none', cursor: 'grab' }}>
           ▸ Torn Aid{chainRunning ? ` · ⛓ ${chain.count.toLocaleString()} · ${chainLabel}` : ''}
         </Button>
       ) : (
@@ -71,6 +73,7 @@ export default function App() {
           )}
           <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}>
             <Button size="small" onClick={toggleCollapsed} title="Collapse" sx={{ bgcolor: 'background.paper', minWidth: 0 }}>▾</Button>
+            <Button size="small" {...drag.handlers} title="Drag to move" aria-label="Drag to move" sx={{ bgcolor: 'background.paper', minWidth: 0, touchAction: 'none', cursor: 'grab', '&:active': { cursor: 'grabbing' } }}>⠿</Button>
             <ToggleButtonGroup size="small" exclusive value={view} onChange={choose} color="primary" sx={{ bgcolor: 'background.paper', flexWrap: 'wrap' }}>
               <ToggleButton value="flights">Flights</ToggleButton>
               <ToggleButton value="war">War</ToggleButton>

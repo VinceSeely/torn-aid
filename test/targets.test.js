@@ -40,3 +40,12 @@ test('formats countdowns and attack links', () => {
   assert.equal(formatCountdown(0), 'now');
   assert.equal(attackUrl(12), 'https://www.torn.com/loader.php?sid=attack&user2ID=12');
 });
+
+import { statusLabel } from '../src/war/targets.js';
+
+test('travel statuses get short labels', () => {
+  assert.equal(statusLabel({ state: 'Traveling', description: 'Traveling to United Kingdom' }), '→ United Kingdom');
+  assert.equal(statusLabel({ state: 'Traveling', description: 'Returning to Torn from Mexico' }), '← Mexico');
+  assert.equal(statusLabel({ state: 'Abroad', description: 'In Switzerland' }), 'In Switzerland');
+  assert.equal(statusLabel({ state: 'Federal', description: '' }), 'Federal');
+});

@@ -48,3 +48,13 @@ export function formatCountdown(seconds) {
 }
 
 export const attackUrl = (id) => `https://www.torn.com/loader.php?sid=attack&user2ID=${id}`;
+
+/** A short status for narrow screens. Torn's wording ("Returning to Torn from Mexico") is far too wide for a chip. */
+export function statusLabel(row) {
+  const text = row.description || row.state;
+  let m;
+  if ((m = /^Traveling to (.+)$/i.exec(text))) return `→ ${m[1]}`;
+  if ((m = /^Returning to Torn from (.+)$/i.exec(text))) return `← ${m[1]}`;
+  if ((m = /^In (.+)$/i.exec(text)) && row.state === 'Abroad') return `In ${m[1]}`;
+  return text;
+}

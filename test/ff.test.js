@@ -35,3 +35,13 @@ test('chain ranking: weaker-than-you by respect, then stronger weakest first, th
   assert.deepEqual(rankForChain(rows).map((r) => r.id), [2, 1, 3, 4, 6, 5]);
   assert.equal(chainScore({ ff: undefined }), null);
 });
+
+import { filterByFF } from '../src/war/ff.js';
+
+test('the fair fight filter keeps rows in range and rows with no estimate', () => {
+  const rows = [{ id: 1, ff: 1.5 }, { id: 2, ff: 2.5 }, { id: 3, ff: 4 }, { id: 4, ff: null }];
+  assert.deepEqual(filterByFF(rows, { min: 0, max: 3 }).map((r) => r.id), [1, 2, 4]);
+  assert.deepEqual(filterByFF(rows, { min: 2, max: 0 }).map((r) => r.id), [2, 3, 4]);
+  assert.deepEqual(filterByFF(rows, { min: 2, max: 3 }).map((r) => r.id), [2, 4]);
+  assert.equal(filterByFF(rows, { min: 0, max: 0 }).length, 4);
+});

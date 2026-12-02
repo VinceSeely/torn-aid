@@ -21,3 +21,8 @@ export function rankForChain(rows) {
 
 /** MUI chip colour for a fair fight: easy, fair, hard. */
 export const ffColor = (ff) => (ff == null ? 'default' : ff <= 2 ? 'success' : ff <= 3.5 ? 'warning' : 'error');
+
+/** Keeps rows inside the player's fair fight range. 0 or empty means no limit. Rows with no estimate stay in. */
+export function filterByFF(rows, { min, max }) {
+  return rows.filter((r) => r.ff == null || ((!min || r.ff >= min) && (!max || r.ff <= max)));
+}

@@ -20,6 +20,6 @@ document.body.appendChild(host);
 
 createRoot(host).render(
   <ThemeProvider theme={theme}>
-    <App />
+    <App host={host} />
   </ThemeProvider>,
 );

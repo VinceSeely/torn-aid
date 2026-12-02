@@ -23,7 +23,8 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 ### First run
 
 1. Open any page on `https://www.torn.com/`. A dark panel appears in the bottom-left corner, with buttons underneath: **Flights**, **War**, **Chain** and **Settings**. Click the active button again to hide the panel.
-   - **Sizing:** the widget fits the window it is open in. Panels are at most 480 px wide and never wider than the window, they scroll inside themselves instead of running off the top, and on narrow windows (phones) the tables tighten up so every column stays visible. It sits 56 px above the bottom edge to clear Torn's own bottom bar.
+   - **Sizing:** the widget fits the window it is open in. Panels are at most 480 px wide and never wider than the window, they scroll inside themselves instead of running off the top, and on narrow windows (phones) the tables use fixed columns so every column, including Attack, stays visible. Long names wrap, travel statuses are shortened (for example "→ Mexico", with the full text on hover), and below 400 px wide the level column is hidden. It sits 56 px above the bottom edge to clear Torn's own bottom bar.
+   - **Moving it:** drag the **⠿** grip next to the buttons to put the widget anywhere on the screen, with a mouse or a finger. When it is collapsed you can drag the small tab itself, and a short tap still opens it. The spot is remembered, and the widget is kept inside the window, moving over if a panel needs the room. **Settings, Reset widget position** puts it back.
    - The **▾** button at the left of the buttons collapses the whole widget to a small **Torn Aid** tab. Click the tab to open it again. While collapsed it still polls and raises alerts, and the tab shows the chain count and timer while a chain is running. Your choice is remembered.
 2. The first time, Flights, War and Chain each show a **Torn API key** box. Paste your key and click Save. A notice at the top-left tells you at once whether the key works and which faction it found. A key that fails the faction check is still saved, because Flights needs only a Public key.
 3. For everything else, open **Settings** and enter:
@@ -33,6 +34,16 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
    - **Faction to target outside a war** (optional): a faction ID. During a ranked war the war enemy is used instead.
    - **Your faction ID** (optional): only needed if Torn will not tell us your faction from your key.
 4. Click Save. The War panel opens and loads. Changing the key clears the cached faction lookup, so the new key's faction is used straight away.
+
+### Planning a route from your cash and time
+
+Open **Flights**, then **Plan a route**. Enter the cash you want to spend and the hours you have, pick your plane, and check how many items you carry. The plan lists the trips in order: where to fly, how long the round trip takes, what to buy there, what it costs and the profit.
+
+- **Cash** is filled from Torn's sidebar money figure when the page has it. **Carry** can be filled from the travel page's "You are carrying 1 / 11" line with one click. Your hours, plane and carry are saved.
+- **How it chooses:** each time it picks the country with the most profit per minute of flying that still fits in the time you have left, buys the best basket with the cash it has (limited by both your carrying capacity and your cash), and counts the profit as cash for the next trip. Repeat trips to one country are folded into one row such as "3 × Mexico".
+- **Stock:** unless you tick "Assume stock refills between trips", stock bought on one trip is gone for the next trip to the same country, because YATA only reports stock as it is now. That makes plans spread across countries.
+- **Plane times:** standard one-way times are Mexico 26, Cayman 35, Canada 41, Hawaii 134, UK 159, Argentina 167, Switzerland 175, Japan 225, China 242, UAE 271 and South Africa 297 minutes. Airstrip, private jet and business class cut them by 30%, 50% and 70%. These are Torn's usual figures, kept in `src/data/flights.js`. Check them against the travel page.
+- **It is an estimate.** It sells at Torn's market value, ignores selling fees and delays, and the basket is built greedily when both cash and capacity limit it.
 
 ### Reading the panel
 
@@ -50,6 +61,7 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 
 - **Who is targeted:** while your faction is in a ranked war (or one is about to start), the list is the war enemy's members, found automatically from your key. Otherwise it uses the faction ID from Settings. During a war the war enemy always wins over the saved faction.
 - **Order:** members you can hit now come first (Okay), then hospital or jail by soonest release with a live countdown, then travelling, then abroad. **Attack** opens Torn's attack page for members who are Okay. It refreshes every 30 seconds, and the countdowns tick every second without a new request.
+- **FF filter:** set a **Min FF** and a **Max FF** above the list to hide targets outside the fair fight range you want to hit, for example Max 3 to skip anyone much stronger than you. Leave a box empty for no limit. Your range is saved, and it also applies to Chain targets. Players with no FF estimate are always shown, since there is nothing to judge them by.
 - **FF column:** FFScouter's fair fight against you (green up to 2, amber up to 3.5, red above). Hover it for the estimated stats. Estimates are cached for an hour.
 - **Out-of-hospital alerts:** click the bell on a member in hospital or jail, or **Alert all**. When they leave, a green notice appears at the top left with a short beep and vibration where the browser allows it. Alerts keep working while the panel is hidden, as long as the Torn tab is open. Each alert fires once. The bell list is saved across page loads.
 
@@ -60,7 +72,7 @@ While a ranked war is on, a strip under the panel shows both scores, the lead (o
 ### Chain targets
 
 - **During a ranked war:** only the war enemy's members who are Okay, so the chain and the war push the same way. With an FFScouter key they are ranked best first: players estimated no stronger than you by the most respect, then stronger ones weakest first. Without a key they are sorted by level.
-- **Outside a war:** FFScouter's target search, within the min and max fair fight you enter (default 2 to 3), up to 50 players, cached for 5 minutes. It needs the FFScouter key.
+- **Outside a war:** FFScouter's target search, within your Min FF and Max FF (1 to 3 if you leave them empty), up to 50 players, cached for 5 minutes. It needs the FFScouter key.
 
 ### Chain timer and alerts
 
@@ -105,11 +117,12 @@ How updates work: the built script carries `@downloadURL` and `@updateURL` point
 - `src/api/yata.js`: reads YATA's foreign-stock export, with a client-side cache and stale fallback.
 - `src/planner/rank.js`: pure ranking logic (profit = units × (market − abroad cost)), tested in `test/`.
 - `src/war/targets.js`: pure logic that turns a faction's member list into ranked targets, tested in `test/`.
+- `src/planner/plan.js`, `src/data/flights.js`: the route planner and flight times. `src/core/page.js` reads cash and carry from Torn's page.
 - `src/war/war.js`, `ff.js`, `alerts.js`, `chain.js`: pure logic for the ranked war and war bar, fair fight ranking, hospital alerts and the chain timer and its alerts.
 - `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.
 - `src/core/settings.js`, `notify.js`: the player's settings and the alert beep.
-- `src/ui/`: `layout.js` (shared sizes that fit any window), `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
+- `src/ui/`: `layout.js` (shared sizes that fit any window), `useDraggable.js` (moving the widget), `PlanTab`, `FfFilter`, `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
 - `vite.config.js`: builds `torn-aid.user.js` through `vite-plugin-monkey`.
