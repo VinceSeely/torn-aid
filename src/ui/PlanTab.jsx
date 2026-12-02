@@ -15,6 +15,11 @@ import { tableSx } from './layout.js';
 const fmt = (n) => Math.round(n).toLocaleString();
 const money = (n) => `$${fmt(n)}`;
 
+// "Your perks: 15 + 2" for the carry helper under the Carry field.
+function perkNote(cap) {
+  return cap ? `From your perks: ${cap.base} + ${cap.extra}` : 'From your perks';
+}
+
 function duration(minutes) {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
@@ -25,7 +30,7 @@ function duration(minutes) {
  * Plan flights from the cash and time you have: which countries, in which order, and what to buy.
  * `plane` is the plane actually used (the detected one when the setting is Auto); `planeSetting` is what the player chose.
  */
-export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash, pageCapacity, lastPageCapacity, onResetCapacity }) {
+export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash, pageCapacity, autoCapacity, onResetCapacity }) {
   const pageMoney = useMemo(() => readPageMoney(), []);
   const [hours, setHours] = useState(() => String(getSetting('plan_hours')));
   const [restock, setRestock] = useState(() => getSetting('plan_restock'));
@@ -49,7 +54,7 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
   }
 
   // Values typed over what the app works out itself, each with a one-click way back.
-  const overrides = planOverrides({ cash, pageMoney, hours, capacitySource, pageCapacity: pageCapacity ?? lastPageCapacity, bonus, useBonus, planeSetting });
+  const overrides = planOverrides({ cash, pageMoney, hours, capacitySource, autoCapacity, bonus, useBonus, planeSetting });
   const resetters = {
     cash: () => onCash(String(pageMoney ?? '')),
     hours: () => { setHours(String(DEFAULT_HOURS)); setSetting('plan_hours', DEFAULT_HOURS); },
@@ -79,7 +84,7 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
         </TextField>
         <TextField size="small" type="number" label="Carry now" value={capacity} sx={{ width: 110 }}
           onChange={(e) => onCapacity(Math.max(1, Math.floor(Number(e.target.value)) || 1))}
-          helperText={{ page: 'From the travel page', 'page-last': 'Travel page, last seen', you: 'Set by you', assumed: 'Assumed: set yours' }[capacitySource]}
+          helperText={{ page: 'From the travel page', perks: perkNote(setup?.setup?.capacity), 'page-last': 'Travel page, last seen', you: 'Set by you', assumed: 'Assumed base: set yours' }[capacitySource]}
           error={capacitySource === 'assumed'} />
       </Stack>
       {capacitySource === 'you' && pageCapacity && pageCapacity !== capacity && (

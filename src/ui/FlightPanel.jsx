@@ -118,7 +118,7 @@ export default function FlightPanel({ onKeySaved }) {
     setSetting('capacity', value);
     setSetting('capacity_set', true);
   }
-  // Back to what the app works out by itself: the travel page's number if it shows one, otherwise the assumed 5.
+  // Back to what the app works out by itself: the travel page, then your perks, then the base.
   function resetCapacity() {
     setSavedCapacity(ASSUMED_CAPACITY); // forget the typed number, so Settings and the plan agree again
     setCapacityYours(false);
@@ -134,7 +134,9 @@ export default function FlightPanel({ onKeySaved }) {
     setSetting('capacity_use_bonus', value);
   }
   // What plans use: the carry you have now, plus the extra you expect when you tick it.
-  const { value: capacity, source: capacitySource } = resolveCapacity({ yours: capacityYours, saved: savedCapacity, pageCapacity, lastPage: lastPageCapacity });
+  const perkTotal = travel?.setup?.capacity?.total ?? null; // base + "+ N travel items" perks, once your perks have been read
+  const { value: capacity, source: capacitySource } = resolveCapacity({ yours: capacityYours, saved: savedCapacity, pageCapacity, perks: perkTotal, lastPage: lastPageCapacity });
+  const autoCapacity = resolveCapacity({ yours: false, saved: savedCapacity, pageCapacity, perks: perkTotal, lastPage: lastPageCapacity });
   const planCapacity = capacity + (useBonus ? bonus : 0);
 
 
@@ -222,7 +224,7 @@ export default function FlightPanel({ onKeySaved }) {
 
       {mode === 'plan' && (
         <PlanTab countries={planCountries} prices={marketPrices} plane={plane} planeSetting={planeSetting} onPlaneSetting={choosePlane}
-          setup={travel} capacity={capacity} onCapacity={chooseCapacity} capacitySource={capacitySource} pageCapacity={pageCapacity} lastPageCapacity={lastPageCapacity} onResetCapacity={resetCapacity}
+          setup={travel} capacity={capacity} onCapacity={chooseCapacity} capacitySource={capacitySource} pageCapacity={pageCapacity} autoCapacity={autoCapacity} onResetCapacity={resetCapacity}
           bonus={bonus} onBonus={chooseBonus} useBonus={useBonus} onUseBonus={chooseUseBonus} cash={cash} onCash={chooseCash} onSelectItem={setSelected} />
       )}
 

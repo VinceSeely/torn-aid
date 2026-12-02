@@ -49,3 +49,41 @@ test('perk lines that mention travel or carrying are listed with their source, t
   assert.deepEqual(travelPerkLines(perks), ['faction: + 9 travel items', 'property: Airstrip: faster flights']);
   assert.deepEqual(travelPerkLines({}), []);
 });
+
+import { BASE_CAPACITY, perkCapacity, perkGivesAirstrip } from '../src/api/travelSetup.js';
+
+// The lines a real account returned: a private island, a Medium Suitcase and 17 items carried.
+const realPerks = { property_perks: ['+ Access to airstrip'], enhancer_perks: ['+ 2 travel items (Medium Suitcase)'], faction_perks: [], job_perks: [] };
+
+test('carry is the base plus every "+ N travel items" perk, and the real account comes to 17', () => {
+  const cap = perkCapacity(realPerks);
+  assert.equal(cap.extra, 2);
+  assert.deepEqual(cap.lines.map((l) => [l.source, l.n]), [['enhancer', 2]]);
+  assert.equal(BASE_CAPACITY + cap.extra, 17);
+  // a faction perk of +9 adds on top, without any change
+  assert.equal(perkCapacity({ ...realPerks, faction_perks: ['+ 9 travel items'] }).extra, 11);
+  assert.equal(perkCapacity({}).extra, 0);
+  assert.equal(perkCapacity(null), null);
+});
+
+test('an airstrip is found from the property perk', () => {
+  assert.equal(perkGivesAirstrip(realPerks), true);
+  assert.equal(perkGivesAirstrip({ property_perks: ['+ 5% happy'] }), false);
+  assert.equal(perkGivesAirstrip(null), null);
+});
+
+test('properties whose upgrades come back unnamed do not break detection, and flag-style upgrades are read', () => {
+  const unnamed = { properties: { 1: { property: 'Private Island', modifications: [0, 0, 0, 0] } } };
+  assert.equal(hasAirstrip(unnamed), false); // seen, but nothing named an airstrip
+  assert.equal(readProperties(unnamed)[0].raw, '[0,0,0,0]');
+  assert.equal(hasAirstrip({ properties: { 1: { property: 'Private Island', modifications: { sauna: 1, airstrip: 1, pool: 0 } } } }), true);
+});
+
+test('the setup uses the perk for the airstrip and for the carry', () => {
+  const setup = travelSetup({ shares: {}, jetStock: { id: '9', name: 'WLT', requirement: 9000000 }, airstrip: false, perkAirstrip: true, perks: perkCapacity(realPerks) });
+  assert.equal(setup.best, 'airstrip');
+  assert.deepEqual([setup.capacity.base, setup.capacity.extra, setup.capacity.total], [15, 2, 17]);
+  // nothing readable: unknown, never a guess
+  const blind = travelSetup({ shares: null, jetStock: null, airstrip: null, perkAirstrip: null, perks: null });
+  assert.deepEqual([blind.airstrip, blind.capacity], [null, null]);
+});

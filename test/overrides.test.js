@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planOverrides } from '../src/planner/overrides.js';
 
-const none = { cash: '1596758', pageMoney: 1596758, hours: '2', capacitySource: 'page', pageCapacity: 17, bonus: 0, useBonus: false, planeSetting: 'auto' };
+const none = { cash: '1596758', pageMoney: 1596758, hours: '2', capacitySource: 'page', autoCapacity: { value: 17, source: 'page' }, bonus: 0, useBonus: false, planeSetting: 'auto' };
 
 test('nothing is listed when every value is the detected or default one', () => {
   assert.deepEqual(planOverrides(none), []);
-  assert.deepEqual(planOverrides({ ...none, cash: '', pageMoney: null, capacitySource: 'assumed', pageCapacity: null }), []);
+  assert.deepEqual(planOverrides({ ...none, cash: '', pageMoney: null, capacitySource: 'assumed', autoCapacity: { value: 15, source: 'assumed' } }), []);
 });
 
 test('each typed-over value says what resetting it would do', () => {
@@ -17,10 +17,11 @@ test('each typed-over value says what resetting it would do', () => {
   assert.equal(out[4].label, 'Plane → Auto');
 });
 
-test('with no page values, cash resets to empty and carry to the assumed 5', () => {
-  const out = planOverrides({ ...none, pageMoney: null, cash: '123', capacitySource: 'you', pageCapacity: null });
+test('with no page values, cash resets to empty and carry to what the perks or the base give', () => {
+  const out = planOverrides({ ...none, pageMoney: null, cash: '123', capacitySource: 'you', autoCapacity: { value: 17, source: 'perks' } });
   assert.equal(out.find((o) => o.key === 'cash').label, 'Cash → empty');
-  assert.equal(out.find((o) => o.key === 'capacity').label, 'Carry → 5 (assumed)');
+  assert.equal(out.find((o) => o.key === 'capacity').label, 'Carry → 17 (from your perks)');
+  assert.equal(planOverrides({ ...none, capacitySource: 'you', autoCapacity: { value: 15, source: 'assumed' } }).find((o) => o.key === 'capacity').label, 'Carry → 15 (assumed)');
 });
 
 import { resolveCapacity } from '../src/planner/overrides.js';
@@ -29,5 +30,9 @@ test('what the player typed is never replaced by the page, and the page is only 
   assert.deepEqual(resolveCapacity({ yours: true, saved: 17, pageCapacity: 11, lastPage: 9 }), { value: 17, source: 'you' });
   assert.deepEqual(resolveCapacity({ yours: false, saved: 5, pageCapacity: 11, lastPage: 9 }), { value: 11, source: 'page' });
   assert.deepEqual(resolveCapacity({ yours: false, saved: 5, pageCapacity: null, lastPage: 9 }), { value: 9, source: 'page-last' });
-  assert.deepEqual(resolveCapacity({ yours: false, saved: 17, pageCapacity: null, lastPage: null }), { value: 5, source: 'assumed' });
+  assert.deepEqual(resolveCapacity({ yours: false, saved: 17, pageCapacity: null, lastPage: null }), { value: 15, source: 'assumed' });
+  // your perks sit between the page and the last-seen value
+  assert.deepEqual(resolveCapacity({ yours: false, saved: 5, pageCapacity: null, perks: 17, lastPage: 9 }), { value: 17, source: 'perks' });
+  assert.deepEqual(resolveCapacity({ yours: false, saved: 5, pageCapacity: 11, perks: 17, lastPage: 9 }), { value: 11, source: 'page' });
+  assert.deepEqual(resolveCapacity({ yours: true, saved: 20, pageCapacity: 11, perks: 17, lastPage: 9 }), { value: 20, source: 'you' });
 });

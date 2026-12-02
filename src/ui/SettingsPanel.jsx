@@ -35,7 +35,7 @@ export default function SettingsPanel({ onSaved, onResetPosition }) {
       const raw = values[f.name].trim();
       if (f.name === 'api_key') saveApiKey(raw);
       else if (f.name === 'capacity') {
-        const next = Math.max(1, Math.floor(Number(raw)) || 5);
+        const next = Math.max(1, Math.floor(Number(raw)) || 15);
         // Only a number the player changed counts as theirs; saving other settings must not mark the carry as set.
         if (carryReset) { setSetting(f.name, next); setSetting('capacity_set', false); }
         else if (next !== Number(getSetting('capacity'))) { setSetting(f.name, next); setSetting('capacity_set', true); }
@@ -63,7 +63,7 @@ export default function SettingsPanel({ onSaved, onResetPosition }) {
             InputProps={canReset(f) ? {
               endAdornment: (
                 <InputAdornment position="end">
-                  <IconButton size="small" edge="end" onClick={() => reset(f)} title={`Reset to ${defaultOf(f.name) === '' ? 'empty' : f.name === 'capacity' ? 'the page value, or the assumed 5' : defaultOf(f.name)}`} aria-label={`Reset ${f.label}`}>
+                  <IconButton size="small" edge="end" onClick={() => reset(f)} title={`Reset to ${defaultOf(f.name) === '' ? 'empty' : f.name === 'capacity' ? 'what the app works out (the travel page, your perks, or the base 15)' : defaultOf(f.name)}`} aria-label={`Reset ${f.label}`}>
                     ↺
                   </IconButton>
                 </InputAdornment>
