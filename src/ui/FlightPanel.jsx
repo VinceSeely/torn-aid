@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Chip,
+  IconButton,
   CircularProgress,
   Paper,
   Stack,
@@ -26,11 +27,13 @@ import { analyseItem } from '../stock/history.js';
 import { stockStatus } from '../stock/status.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import CategoryFilter from './CategoryFilter.jsx';
+import IgnoredList from './IgnoredList.jsx';
 import ItemDetail from './ItemDetail.jsx';
 import ItemImage from './ItemImage.jsx';
 import PlanTab from './PlanTab.jsx';
 import { COUNTRIES } from '../data/countries.js';
 import { filterByCategory, filterCountries } from '../planner/categories.js';
+import { dropIgnored, dropIgnoredCountries, ignoreItem, restoreItem } from '../planner/ignore.js';
 import { rankStock } from '../planner/rank.js';
 import { panelSx, tableSx } from './layout.js';
 
@@ -63,6 +66,7 @@ export default function FlightPanel({ onKeySaved }) {
   const [useBonus, setUseBonus] = useState(() => getSetting('capacity_use_bonus'));
   const [cash, setCash] = useState(() => String(readPageMoney() ?? ''));
   const [selected, setSelected] = useState(null); // item id open in the detail view
+  const [ignored, setIgnored] = useState(() => getSetting('ignored_items'));
   const [historyTick, setHistoryTick] = useState(0); // bumps when shared history has been merged in
   const apiKey = getSetting('api_key');
 
@@ -122,6 +126,12 @@ export default function FlightPanel({ onKeySaved }) {
   const nowS = Math.floor(Date.now() / 1000);
   const itemTypes = prices?.types ?? NO_PRICES;
 
+  function saveIgnored(next) {
+    setIgnored(next);
+    setSetting('ignored_items', next);
+  }
+  const ignore = (id, name) => saveIgnored(ignoreItem(ignored, id, name));
+
   function chooseCategories(next) {
     setCategories(next);
     setSetting('item_types', next);
@@ -130,12 +140,12 @@ export default function FlightPanel({ onKeySaved }) {
   const countryData = data?.countries?.[country];
 
   const rows = useMemo(
-    () => (countryData ? rankStock(filterByCategory(countryData.stocks, itemTypes, categories), { capacity: planCapacity, marketPrices }) : []),
-    [countryData, planCapacity, marketPrices, itemTypes, categories],
+    () => (countryData ? rankStock(filterByCategory(dropIgnored(countryData.stocks, ignored), itemTypes, categories), { capacity: planCapacity, marketPrices }) : []),
+    [countryData, planCapacity, marketPrices, itemTypes, categories, ignored],
   );
   const planCountries = useMemo(
-    () => filterCountries(data?.countries, itemTypes, categories),
-    [data, itemTypes, categories],
+    () => filterCountries(dropIgnoredCountries(data?.countries, ignored), itemTypes, categories),
+    [data, itemTypes, categories, ignored],
   );
 
   return (
@@ -159,7 +169,8 @@ export default function FlightPanel({ onKeySaved }) {
 
       {selected != null ? (
         <ItemDetail itemId={selected} countries={data?.countries} prices={marketPrices} types={itemTypes} meds={meds} history={history}
-          plane={plane} capacity={planCapacity} cash={Number(String(cash).replace(/[^\d.]/g, '')) || 0} onBack={() => setSelected(null)} />
+          plane={plane} capacity={planCapacity} cash={Number(String(cash).replace(/[^\d.]/g, '')) || 0} onBack={() => setSelected(null)}
+          onIgnore={(id, name) => { ignore(id, name); setSelected(null); }} />
       ) : (<>
       <ToggleButtonGroup size="small" exclusive fullWidth value={mode} onChange={(_, v) => v && setMode(v)} color="primary" sx={{ mb: 1 }}>
         <ToggleButton value="stock">Stock</ToggleButton>
@@ -167,6 +178,7 @@ export default function FlightPanel({ onKeySaved }) {
       </ToggleButtonGroup>
 
       <CategoryFilter selected={categories} onChange={chooseCategories} disabled={Object.keys(itemTypes).length === 0} />
+      <IgnoredList ignored={ignored} onRestore={(id) => saveIgnored(restoreItem(ignored, id))} onRestoreAll={() => saveIgnored({})} />
       {Object.keys(itemTypes).length === 0 && prices === null && (
         <Typography variant="caption" color="text.secondary" display="block" mb={1}>
           Item types arrive with market prices, so the filter needs your Torn API key.
@@ -220,12 +232,16 @@ export default function FlightPanel({ onKeySaved }) {
                 <TableCell>
                   <Stack direction="row" spacing={1} alignItems="center">
                     <ItemImage id={row.id} name={row.name} />
-                    <span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
                       {row.name}
                       <Typography variant="caption" display="block" color="text.secondary">
                         {stockStatus(analyseItem(history[country]?.[row.id], nowS), nowS).text}
                       </Typography>
                     </span>
+                    <IconButton size="small" title="Ignore this item" aria-label={`Ignore ${row.name}`} sx={{ flexShrink: 0 }}
+                      onClick={(e) => { e.stopPropagation(); ignore(row.id, row.name); }}>
+                      🚫
+                    </IconButton>
                   </Stack>
                 </TableCell>
                 <TableCell align="right">{fmt(row.units)}</TableCell>

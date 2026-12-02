@@ -82,6 +82,7 @@ Open **Flights**, then **Plan a route**. Enter the cash you want to spend and th
 - Items with no market value are left out.
 - **Profit if the stock is full:** when an item has fewer in stock than you can carry, a grey **full:** figure appears under its Est. profit, showing what a full shelf would let you make (your whole carry times the margin). It shows only where stock is the limit. The item view has the same **full shelf** figure for each country.
 - **Item type filter:** buttons above the list pick which kinds of item to show: Plushies, Flowers, Drugs, Armor, Weapons and Other (anything else). Pick any number, or **All** to clear. The choice is saved, and it also limits what the route planner considers. Types come from Torn's item list, the same request that gives market values, so the buttons need your Torn API key.
+- **Ignoring items:** click the 🚫 beside an item in the stock list, or **Ignore** in its item view, to hide it everywhere. An ignored item disappears from the stock list and is left out of route plans. An **Ignoring N items** chip appears above the list; open it to see them, remove one with its ×, or **Restore all**. The list is saved, and names are kept so an item still shows by name when it is out of stock. It does not affect the War and Chain tabs.
 - **Item pictures:** each item shows Torn's own picture beside its name, here and in the route plan. They load from `torn.com/images/items/<id>/large.png` as ordinary page images, so they need no extra permission and no API call. An item whose picture fails to load simply shows without one.
 - **Refresh** reloads the data. Stock is cached for 5 minutes and prices for 30 minutes, and YATA itself updates about hourly, so refreshing sooner changes little.
 - **Settings** reopens the key and capacity fields.
@@ -146,13 +147,13 @@ How updates work: the built script carries `@downloadURL` and `@updateURL` point
 - `src/api/yata.js`: reads YATA's foreign-stock export, with a client-side cache and stale fallback.
 - `src/planner/rank.js`: pure ranking logic (profit = units × (market − abroad cost)), tested in `test/`.
 - `src/war/targets.js`: pure logic that turns a faction's member list into ranked targets, tested in `test/`.
-- `scripts/collect-stock.mjs`: the hourly collector. `src/stock/history.js`, `trip.js`, `status.js`: recorded stock history and refill estimates, per-item trip advice, and the status wording. `src/api/travelSetup.js`: detects private jet and airstrip from your account. `src/planner/categories.js`: item categories and the filter. `src/planner/plan.js`, `src/data/flights.js`: the route planner and flight times. `src/core/page.js` reads cash and carry from Torn's page.
+- `scripts/collect-stock.mjs`: the hourly collector. `src/stock/history.js`, `trip.js`, `status.js`: recorded stock history and refill estimates, per-item trip advice, and the status wording. `src/api/travelSetup.js`: detects private jet and airstrip from your account. `src/planner/categories.js`: item categories and the filter. `src/planner/ignore.js`: the ignore list. `src/planner/plan.js`, `src/data/flights.js`: the route planner and flight times. `src/core/page.js` reads cash and carry from Torn's page.
 - `src/war/war.js`, `ff.js`, `alerts.js`, `chain.js`: pure logic for the ranked war and war bar, fair fight ranking, hospital alerts and the chain timer and its alerts.
 - `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.
 - `src/core/settings.js`, `notify.js`: the player's settings and the alert beep.
 - `src/main.jsx` raises MUI's menu, tooltip and notice layers above the widget (it floats at z-index 99999 over Torn) and stops menus locking the page scroll, so dropdowns appear on top.
-- `src/ui/`: `layout.js` (shared sizes that fit any window), `useDraggable.js` (moving the widget), `PlanTab`, `FfFilter`, `ItemImage`, `CategoryFilter`, `ItemDetail`, `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
+- `src/ui/`: `layout.js` (shared sizes that fit any window), `useDraggable.js` (moving the widget), `PlanTab`, `FfFilter`, `ItemImage`, `CategoryFilter`, `IgnoredList`, `ItemDetail`, `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
 - `vite.config.js`: builds `torn-aid.user.js` through `vite-plugin-monkey`.

@@ -16,6 +16,7 @@ const DEFAULTS = {
   ff_min: 0, // fair fight range you want to hit (0 = no limit): filters War and Chain, and is the target search range
   ff_max: 0,
   view: 'flights',
+  ignored_items: {}, // flights: items you have chosen to ignore, { itemId: name }
   item_types: [], // flights: item categories to show (empty = all)
   plan_hours: 2, // flight planner: time to spend
   plan_plane: 'auto', // 'auto' (detected from your account) or standard / airstrip / private / business

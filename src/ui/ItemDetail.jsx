@@ -20,7 +20,7 @@ const SUPPLY = /ipecac|first aid|morphine|med\s?kit/i;
  * bring medical supplies. Everything here is worked out from YATA's current stock, the history this browser has
  * recorded, Torn's market value and the plane the player uses.
  */
-export default function ItemDetail({ itemId, countries, prices, types, meds, history, plane, capacity, cash, onBack }) {
+export default function ItemDetail({ itemId, countries, prices, types, meds, history, plane, capacity, cash, onBack, onIgnore }) {
   const nowS = Math.floor(Date.now() / 1000);
   const name = useMemo(() => {
     for (const c of Object.values(countries ?? {})) {
@@ -48,6 +48,7 @@ export default function ItemDetail({ itemId, countries, prices, types, meds, his
     <Stack spacing={1.5}>
       <Stack direction="row" spacing={1} alignItems="center">
         <Button size="small" onClick={onBack}>← Back</Button>
+        <Button size="small" color="inherit" onClick={() => onIgnore?.(itemId, name)} title="Hide this item and leave it out of plans">🚫 Ignore</Button>
         <ItemImage id={itemId} name={name} size={36} />
         <Stack sx={{ minWidth: 0 }}>
           <Typography variant="h6" noWrap>{name}</Typography>
