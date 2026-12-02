@@ -7,6 +7,7 @@ import { readPageCapacity, readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES } from '../data/flights.js';
 import { groupTrips, planRoute } from '../planner/plan.js';
+import ItemImage from './ItemImage.jsx';
 
 const fmt = (n) => Math.round(n).toLocaleString();
 const money = (n) => `$${fmt(n)}`;
@@ -97,9 +98,16 @@ export default function PlanTab({ countries, prices }) {
                   <TableCell>
                     {r.count > 1 ? `${r.count} × ` : ''}{r.country}
                     <Typography variant="caption" display="block" color="text.secondary">
-                      {r.count > 1 ? 'First trip: ' : 'Buy: '}
-                      {r.picks.map((p) => `${p.name} ×${p.count}`).join(', ')}
+                      {r.count > 1 ? 'First trip:' : 'Buy:'}
                     </Typography>
+                    <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ mt: 0.25 }}>
+                      {r.picks.map((p) => (
+                        <Stack key={p.id} direction="row" spacing={0.5} alignItems="center">
+                          <ItemImage id={p.id} name={p.name} size={22} />
+                          <Typography variant="caption" color="text.secondary">{p.name} ×{p.count}</Typography>
+                        </Stack>
+                      ))}
+                    </Stack>
                   </TableCell>
                   <TableCell align="right">{duration(r.minutes)}</TableCell>
                   <TableCell align="right">{money(r.spend)}</TableCell>

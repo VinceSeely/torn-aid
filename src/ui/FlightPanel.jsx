@@ -21,6 +21,7 @@ import { getForeignStock } from '../api/yata.js';
 import { getMarketPrices } from '../api/torn.js';
 import { getSetting } from '../core/settings.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
+import ItemImage from './ItemImage.jsx';
 import PlanTab from './PlanTab.jsx';
 import { COUNTRIES } from '../data/countries.js';
 import { rankStock } from '../planner/rank.js';
@@ -140,7 +141,12 @@ export default function FlightPanel({ onKeySaved }) {
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.id}>
-                <TableCell>{row.name}</TableCell>
+                <TableCell>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <ItemImage id={row.id} name={row.name} />
+                    <span>{row.name}</span>
+                  </Stack>
+                </TableCell>
                 <TableCell align="right">{fmt(row.units)}</TableCell>
                 <TableCell align="right">{fmt(row.cost)}</TableCell>
                 <TableCell align="right">{fmt(row.market)}</TableCell>

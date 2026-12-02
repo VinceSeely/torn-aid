@@ -54,6 +54,7 @@ Open **Flights**, then **Plan a route**. Enter the cash you want to spend and th
   - **Market**: Torn's market value, per item.
   - **Est. profit**: units × (market − cost). Rows are sorted by this, highest first.
 - Items with no market value are left out.
+- **Item pictures:** each item shows Torn's own picture beside its name, here and in the route plan. They load from `torn.com/images/items/<id>/large.png` as ordinary page images, so they need no extra permission and no API call. An item whose picture fails to load simply shows without one.
 - **Refresh** reloads the data. Stock is cached for 5 minutes and prices for 30 minutes, and YATA itself updates about hourly, so refreshing sooner changes little.
 - **Settings** reopens the key and capacity fields.
 
@@ -122,7 +123,7 @@ How updates work: the built script carries `@downloadURL` and `@updateURL` point
 - `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.
 - `src/core/settings.js`, `notify.js`: the player's settings and the alert beep.
-- `src/ui/`: `layout.js` (shared sizes that fit any window), `useDraggable.js` (moving the widget), `PlanTab`, `FfFilter`, `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
+- `src/ui/`: `layout.js` (shared sizes that fit any window), `useDraggable.js` (moving the widget), `PlanTab`, `FfFilter`, `ItemImage`, `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
 - `vite.config.js`: builds `torn-aid.user.js` through `vite-plugin-monkey`.
