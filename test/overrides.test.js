@@ -22,3 +22,12 @@ test('with no page values, cash resets to empty and carry to the assumed 5', () 
   assert.equal(out.find((o) => o.key === 'cash').label, 'Cash → empty');
   assert.equal(out.find((o) => o.key === 'capacity').label, 'Carry → 5 (assumed)');
 });
+
+import { resolveCapacity } from '../src/planner/overrides.js';
+
+test('what the player typed is never replaced by the page, and the page is only a fallback', () => {
+  assert.deepEqual(resolveCapacity({ yours: true, saved: 17, pageCapacity: 11, lastPage: 9 }), { value: 17, source: 'you' });
+  assert.deepEqual(resolveCapacity({ yours: false, saved: 5, pageCapacity: 11, lastPage: 9 }), { value: 11, source: 'page' });
+  assert.deepEqual(resolveCapacity({ yours: false, saved: 5, pageCapacity: null, lastPage: 9 }), { value: 9, source: 'page-last' });
+  assert.deepEqual(resolveCapacity({ yours: false, saved: 17, pageCapacity: null, lastPage: null }), { value: 5, source: 'assumed' });
+});

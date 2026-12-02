@@ -19,3 +19,15 @@ export function planOverrides({ cash, pageMoney, hours, capacitySource, pageCapa
   if (planeSetting !== 'auto') out.push({ key: 'plane', label: 'Plane → Auto' });
   return out;
 }
+
+/**
+ * Which carry to use, and why. What the player typed always wins, the travel page fills in when they have not set one,
+ * the last number the page showed is the fallback at home, and 5 is only an assumption. Nothing here is ever written
+ * over the player's own number.
+ */
+export function resolveCapacity({ yours, saved, pageCapacity, lastPage }) {
+  if (yours) return { value: saved, source: 'you' };
+  if (pageCapacity) return { value: pageCapacity, source: 'page' };
+  if (lastPage) return { value: lastPage, source: 'page-last' };
+  return { value: ASSUMED_CAPACITY, source: 'assumed' };
+}

@@ -6,6 +6,8 @@ const DEFAULTS = {
   api_key: '', // Torn API key (Public access is enough)
   ff_key: '', // FFScouter key, optional; without it there are no fair fight estimates
   capacity: 5, // items carried per flight: 5 is only an assumption until the travel page, or you, say otherwise
+  capacity_page: 0, // the last carry the travel page showed; a fallback only, never written over your own
+  plan_cash: null, // cash you typed in the Plan tab (null = use the page's figure)
   capacity_set: false, // true once you have entered it yourself
   capacity_bonus: 0, // extra items you expect to get later, such as a faction perk
   capacity_use_bonus: false, // plan with that extra now
