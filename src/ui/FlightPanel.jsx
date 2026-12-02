@@ -231,7 +231,14 @@ export default function FlightPanel({ onKeySaved }) {
                 <TableCell align="right">{fmt(row.units)}</TableCell>
                 <TableCell align="right">{fmt(row.cost)}</TableCell>
                 <TableCell align="right">{fmt(row.market)}</TableCell>
-                <TableCell align="right">{fmt(row.profit)}</TableCell>
+                <TableCell align="right">
+                  {fmt(row.profit)}
+                  {row.units < planCapacity && row.fullProfit != null && (
+                    <Typography variant="caption" display="block" color="text.secondary" title="What a full shelf would let you make">
+                      full: {fmt(row.fullProfit)}
+                    </Typography>
+                  )}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

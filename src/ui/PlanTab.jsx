@@ -29,6 +29,7 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
   const [hours, setHours] = useState(() => String(getSetting('plan_hours')));
   const [restock, setRestock] = useState(() => getSetting('plan_restock'));
   const [tickets, setTickets] = useState(() => getSetting('plan_tickets'));
+  const [full, setFull] = useState(() => getSetting('plan_full'));
 
   const [diagnostics, setDiagnostics] = useState(null);
   const effective = capacity + (useBonus ? bonus : 0); // what the plan is built for
@@ -36,8 +37,8 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
   const minutes = Math.max(0, Math.round((Number(hours) || 0) * 60));
 
   const plan = useMemo(
-    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets }) : null),
-    [countries, prices, effective, cashN, minutes, plane, restock, tickets],
+    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets, full }) : null),
+    [countries, prices, effective, cashN, minutes, plane, restock, tickets, full],
   );
   const rows = useMemo(() => (plan ? groupTrips(plan.trips) : []), [plan]);
 
@@ -107,6 +108,10 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
           label="Count ticket costs"
         />
         <FormControlLabel
+          control={<Checkbox size="small" checked={full} onChange={(e) => remember('plan_full', e.target.checked, setFull)} />}
+          label="Assume stock is full"
+        />
+        <FormControlLabel
           control={<Checkbox size="small" checked={restock} onChange={(e) => remember('plan_restock', e.target.checked, setRestock)} />}
           label="Assume stock refills between trips"
         />
@@ -162,7 +167,7 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
           </Table>
           <Typography variant="caption" color="text.secondary">
             An estimate. It sells at Torn's market value, ignores selling fees and delays, and uses YATA's stock as it is now
-            (updated about hourly).{restock ? '' : ' Stock bought on one trip is not counted again on the next.'}
+            (updated about hourly).{full ? ' Every shelf is taken to be full, so this is the most the route could earn, not what today\'s stock allows.' : restock ? '' : ' Stock bought on one trip is not counted again on the next.'}
             {tickets ? ' Spend includes the ticket there; the way home is taken to be free.' : ''}
           </Typography>
         </>

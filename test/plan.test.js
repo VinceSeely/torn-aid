@@ -96,3 +96,12 @@ test('the ticket comes out of cash and profit, and a trip has to pay for its own
   // cash that cannot even buy the ticket
   assert.equal(planRoute({ countries: only, prices: rich, capacity: 50, money: 6000, minutes: 60 }).trips.length, 0);
 });
+
+test('assuming full shelves fills the whole carry instead of stopping at today\'s stock', () => {
+  const only = { mex: { stocks: [{ id: 1, name: 'Plush', quantity: 5, cost: 100 }] } };
+  const now = planRoute({ tickets: false, countries: only, prices: { 1: 200 }, capacity: 40, money: 1e6, minutes: 60 });
+  const full = planRoute({ tickets: false, countries: only, prices: { 1: 200 }, capacity: 40, money: 1e6, minutes: 60, full: true });
+  assert.equal(now.trips[0].units, 5);
+  assert.equal(full.trips[0].units, 40);
+  assert.equal(full.trips[0].profit, 4000);
+});

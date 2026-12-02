@@ -108,7 +108,12 @@ export default function ItemDetail({ itemId, countries, prices, types, meds, his
                   {fmt(o.quantity)}
                   {o.expected !== o.quantity && <Typography variant="caption" display="block" color="text.secondary">~{fmt(o.expected)} on arrival</Typography>}
                 </TableCell>
-                <TableCell align="right">{money(o.profit)}</TableCell>
+                <TableCell align="right">
+                  {money(o.profit)}
+                  {o.units < o.wanted && o.profitFull != null && (
+                    <Typography variant="caption" display="block" color="text.secondary">full shelf: {money(o.profitFull)}</Typography>
+                  )}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

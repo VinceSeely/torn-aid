@@ -17,7 +17,9 @@ export function rankStock(stock, { capacity, marketPrices = {} }) {
       const units = Math.min(row.quantity, capacity);
       const profitPerUnit = market === null ? null : market - row.cost;
       const profit = profitPerUnit === null ? null : units * profitPerUnit;
-      return { ...row, units, market, profitPerUnit, profit };
+      // fullProfit: what the same item would make if the shelf were full enough to fill your whole carry
+      const fullProfit = profitPerUnit === null ? null : capacity * profitPerUnit;
+      return { ...row, units, market, profitPerUnit, profit, fullProfit };
     })
     .filter((row) => row.profit !== null)
     .sort((a, b) => b.profit - a.profit);

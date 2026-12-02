@@ -19,6 +19,7 @@ const DEFAULTS = {
   item_types: [], // flights: item categories to show (empty = all)
   plan_hours: 2, // flight planner: time to spend
   plan_plane: 'auto', // 'auto' (detected from your account) or standard / airstrip / private / business
+  plan_full: false, // plan as if every shelf were full
   plan_tickets: true, // count ticket costs in plans
   wait_limit_min: 15, // time abroad above which medical supplies are worth bringing
   plan_restock: false, // assume stock refills between trips

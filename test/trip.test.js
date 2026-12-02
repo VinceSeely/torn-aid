@@ -54,3 +54,10 @@ test('plane type shortens the flight', () => {
   assert.equal(oneWayMinutes('mex', 'standard'), 26);
   assert.equal(oneWayMinutes('jap', 'business'), 68); // 225 * 0.3 = 67.5 -> 68
 });
+
+test('each option also reports the profit with a full shelf', () => {
+  const sparse = { mex: { update: NOW, stocks: [{ id: 1, name: 'Plush', quantity: 2, cost: 100 }] } };
+  const [mex] = itemOptions({ itemId: 1, countries: sparse, prices, history: {}, capacity: 10, money: 1e9, nowS: NOW });
+  assert.equal(mex.profit, 2 * 100 - 6500); // only 2 on the shelf
+  assert.equal(mex.profitFull, 10 * 100 - 6500); // a full carry of 10
+});

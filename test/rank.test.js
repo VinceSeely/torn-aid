@@ -20,3 +20,9 @@ test('drops items with no market price', () => {
   const stock = [{ id: 3, name: 'C', cost: 5, quantity: 10 }];
   assert.deepEqual(rankStock(stock, { capacity: 35, marketPrices: {} }), []);
 });
+
+test('full profit is what a full carry of the item would earn, whatever is on the shelf', () => {
+  const [row] = rankStock([{ id: 1, name: 'A', cost: 100, quantity: 3 }], { capacity: 35, marketPrices: { 1: 150 } });
+  assert.equal(row.profit, 150); // only 3 on the shelf
+  assert.equal(row.fullProfit, 1750); // 35 x 50
+});

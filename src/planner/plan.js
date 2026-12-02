@@ -48,11 +48,12 @@ const MAX_TRIPS = 80;
  * per minute of flying that still fits, and the profit from a trip is cash for the next one.
  * The ticket to get there comes out of the cash first and out of the profit, so a trip must pay for its own flight
  * (the way home is taken to be free). Pass `tickets: false` to leave flight costs out.
- * Unless `restock` is true, stock bought on one trip is gone for the next trip to the same country, because YATA
+ * With `full: true` every shelf is taken to be full enough to fill the whole carry, so the plan shows what the best
+ * trips could earn rather than what today's stock allows. Unless `restock` is true, stock bought on one trip is gone for the next trip to the same country, because YATA
  * only tells us the stock now, not when it refills.
  * countries: YATA's { key: { stocks: [{ id, name, quantity, cost }] } }; prices: { itemId: marketValue }.
  */
-export function planRoute({ countries, prices, capacity, money, minutes, plane = 'standard', restock = false, tickets = true }) {
+export function planRoute({ countries, prices, capacity, money, minutes, plane = 'standard', restock = false, tickets = true, full = false }) {
   const left = {}; // remaining stock: left[country][itemId] = quantity
   for (const [key, c] of Object.entries(countries ?? {})) {
     left[key] = Object.fromEntries((c.stocks ?? []).map((s) => [s.id, s.quantity]));
@@ -71,7 +72,7 @@ export function planRoute({ countries, prices, capacity, money, minutes, plane =
       if (!flight || flight > timeLeft || !costs[key]) continue;
       const ticket = tickets ? ticketCost(key, plane) ?? 0 : 0;
       if (cash <= ticket) continue;
-      const items = costs[key].map((s) => ({ ...s, quantity: restock ? s.quantity : left[key][s.id], market: prices[s.id] }));
+      const items = costs[key].map((s) => ({ ...s, quantity: full ? Infinity : restock ? s.quantity : left[key][s.id], market: prices[s.id] }));
       const basket = bestBasket(items.filter((i) => i.market != null), { capacity, money: cash - ticket });
       const net = basket.profit - ticket;
       if (net <= 0) continue;
