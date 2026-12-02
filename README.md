@@ -4,7 +4,7 @@ Torn City companion, built as a single MUI-styled userscript. The first feature 
 
 ## Status
 
-Flight planner works end to end against stubbed APIs: the built userscript has been rendered in headless Chromium with fake YATA and Torn responses. It hasn't yet been loaded in Tampermonkey on a real Torn page or called against the live APIs.
+The flight planner, war targets, FF estimates, hospital alerts, war bar and chain targets work end to end against stubbed APIs: the built userscript has been rendered in headless Chromium with fake YATA and Torn responses. It hasn't yet been loaded in Tampermonkey on a real Torn page or called against the live APIs.
 
 Market prices come from the Torn API (`torn?selections=items`, field `market_value`) using the player's own key. Carrying capacity is a setting the player enters (default 35).
 
@@ -17,15 +17,18 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
    - Download the `torn-aid-userscript` artifact from the latest successful run on the repo's GitHub Actions page and unzip it.
    - Or build it yourself with `npm ci && npm run build`. The file is `dist/torn-aid.user.js`.
 3. Open the file in your userscript manager (in Tampermonkey: Dashboard, Utilities, import from file, or create a new script and paste it in) and install it.
-4. The first time it makes a request, Tampermonkey asks to allow connections to `yata.yt` and `api.torn.com`. Allow both, or the panel can't load data.
+4. The first time it makes a request, Tampermonkey asks to allow connections to `yata.yt`, `api.torn.com` and `ffscouter.com`. Allow both, or the panel can't load data.
 
 ### First run
 
-1. Open any page on `https://www.torn.com/`. A dark "Flight inventory" panel appears in the bottom-right corner.
-2. The Settings section opens by itself when no key is saved. Enter:
+1. Open any page on `https://www.torn.com/`. A dark panel appears in the bottom-right corner, with buttons underneath: **Flights**, **War**, **Chain** and **Settings**. Click the active button again to hide the panel.
+2. Open **Settings** and enter:
    - **Torn API key**: your own key. Public access is enough. Create one in Torn under Settings, API Keys.
+   - **FFScouter key** (optional): from ffscouter.com. Without it there are no fair fight estimates and no target search.
    - **Items you can carry**: how many items you can bring back on one trip. The default is 35, which is a placeholder, so set your real number.
-3. Click Save. The panel loads straight away.
+   - **Faction to target outside a war** (optional): a faction ID. During a ranked war the war enemy is used instead.
+   - **Your faction ID** (optional): only needed if Torn will not tell us your faction from your key.
+3. Click Save. The War panel opens and loads.
 
 ### Reading the panel
 
@@ -41,22 +44,34 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 
 ### War targets
 
-1. Click **War** in the buttons under the panel (click the active button again to hide the panel). It remembers your choice.
-2. Enter the enemy faction's ID and click **Load**. It uses the same API key as the Flights panel, so set that first.
-3. The list shows each member sorted by how soon you can hit them: Okay first, then hospital or jail by soonest release (with a live countdown), then travelling, then abroad. **Attack** opens Torn's attack page for members who are Okay.
-4. It refreshes every 30 seconds. The countdowns tick every second without a new request.
+- **Who is targeted:** while your faction is in a ranked war (or one is about to start), the list is the war enemy's members, found automatically from your key. Otherwise it uses the faction ID from Settings. During a war the war enemy always wins over the saved faction.
+- **Order:** members you can hit now come first (Okay), then hospital or jail by soonest release with a live countdown, then travelling, then abroad. **Attack** opens Torn's attack page for members who are Okay. It refreshes every 30 seconds, and the countdowns tick every second without a new request.
+- **FF column:** FFScouter's fair fight against you (green up to 2, amber up to 3.5, red above). Hover it for the estimated stats. Estimates are cached for an hour.
+- **Out-of-hospital alerts:** click the bell on a member in hospital or jail, or **Alert all**. When they leave, a green notice appears at the top right with a short beep and vibration where the browser allows it. Alerts keep working while the panel is hidden, as long as the Torn tab is open. Each alert fires once. The bell list is saved across page loads.
+
+### War bar
+
+While a ranked war is on, a strip under the panel shows both scores, the lead (or "Behind by"), how close the leader is to the war target, both chain counts and how long the war has run. Before the start time it shows a countdown.
+
+### Chain targets
+
+- **During a ranked war:** only the war enemy's members who are Okay, so the chain and the war push the same way. With an FFScouter key they are ranked best first: players estimated no stronger than you by the most respect, then stronger ones weakest first. Without a key they are sorted by level.
+- **Outside a war:** FFScouter's target search, within the min and max fair fight you enter (default 2 to 3), up to 50 players, cached for 5 minutes. It needs the FFScouter key.
+- The chain timer itself is not built yet.
 
 ### What the messages mean
 
 - *YATA is unavailable. Showing cached data.* YATA couldn't be reached, so you're seeing the last saved copy. Check the chip for its age.
-- *Add your Torn API key to load market prices.* No key is saved, so there are no profit numbers yet.
+- *Add your Torn API key in Settings to load market prices.* No key is saved, so there are no profit numbers yet.
 - *Using cached prices: ...* The Torn API call failed (for example a wrong key or a rate limit) and the last saved prices are shown.
+- *No ranked war found.* Your faction has no ranked war right now. Enter a faction to target in Settings.
+- *FFScouter: ...* FFScouter refused the key or could not be reached. The list still works without estimates.
 - *None of the items here have a market value.* Torn has no market value for anything in that country's stock.
 
 ### Notes
 
 - The profit figure is an estimate. It uses Torn's average market value, not the cheapest current listing, and ignores travel costs and any selling fees.
-- Your API key stays in the userscript manager's storage in your browser and is sent only to `api.torn.com`.
+- Your keys stay in the userscript manager's storage in your browser. The Torn key goes only to `api.torn.com`, in a request header. The FFScouter key goes only to `ffscouter.com`, in the URL, because that is the only way it accepts keys.
 
 ## Layout
 
@@ -65,7 +80,11 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 - `src/api/yata.js`: reads YATA's foreign-stock export, with a client-side cache and stale fallback.
 - `src/planner/rank.js`: pure ranking logic (profit = units × (market − abroad cost)), tested in `test/`.
 - `src/war/targets.js`: pure logic that turns a faction's member list into ranked targets, tested in `test/`.
-- `src/ui/WarPanel.jsx` and `src/ui/App.jsx`: the war targets panel and the Flights/War switcher.
+- `src/war/war.js`, `ff.js`, `alerts.js`: pure logic for the ranked war and war bar, fair fight ranking and hospital alerts.
+- `src/war/useWarData.js`: the hook that holds the war, enemy members, estimates and alerts, so alerts work while panels are hidden.
+- `src/api/ffscouter.js`: FFScouter estimates and target search.
+- `src/core/settings.js`, `notify.js`: the player's settings and the alert beep.
+- `src/ui/`: `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `SettingsPanel`.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
 - `vite.config.js`: builds `torn-aid.user.js` through `vite-plugin-monkey`.

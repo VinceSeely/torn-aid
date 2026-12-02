@@ -11,29 +11,30 @@ export function setStored(key, value) {
   GM_setValue(PREFIX + key, value);
 }
 
-/**
- * GET a JSON document with GM_xmlhttpRequest, so the userscript's @connect rules apply.
- * `label` names the service in error messages, e.g. "YATA".
- */
-export function getJson(url, label, { headers } = {}) {
+/** GET with GM_xmlhttpRequest, so the userscript's @connect rules apply. Resolves { status, text } for any HTTP status. */
+export function request(url, label, { headers } = {}) {
   return new Promise((resolve, reject) => {
     GM_xmlhttpRequest({
       method: 'GET',
       url,
       headers,
       timeout: 15000,
-      onload: (res) => {
-        if (res.status !== 200) return reject(new Error(`${label} HTTP ${res.status}`));
-        try {
-          resolve(JSON.parse(res.responseText));
-        } catch (err) {
-          reject(err);
-        }
-      },
+      onload: (res) => resolve({ status: res.status, text: res.responseText }),
       onerror: () => reject(new Error(`${label} network error`)),
       ontimeout: () => reject(new Error(`${label} request timed out`)),
     });
   });
+}
+
+/** GET a JSON document; rejects on a non-200 status or invalid JSON. `label` names the service in errors. */
+export async function getJson(url, label, options) {
+  const res = await request(url, label, options);
+  if (res.status !== 200) throw new Error(`${label} HTTP ${res.status}`);
+  try {
+    return JSON.parse(res.text);
+  } catch {
+    throw new Error(`${label} sent invalid JSON`);
+  }
 }
 
 /**

@@ -64,3 +64,19 @@ export function getFactionMembers(factionId, apiKey) {
     return { members: payload.members ?? null };
   });
 }
+
+/** The key owner's faction as { id, name }, or null if they have none. Cached for a day. */
+export function getMyFaction(apiKey) {
+  return cached('my_faction_v1', 24 * 60 * 60 * 1000, async () => {
+    const payload = await tornV2Get('/user/faction', apiKey);
+    return { faction: payload.faction ? { id: payload.faction.id, name: payload.faction.name } : null };
+  });
+}
+
+/** The faction's ranked war as { war }, see war/war.js. Cached for a minute. */
+export function getRankedWar(factionId, apiKey) {
+  return cached(`ranked_war_${factionId}`, 60 * 1000, async () => {
+    const payload = await tornV2Get(`/faction/${factionId}/wars`, apiKey);
+    return { ranked: payload.wars?.ranked ?? payload.ranked ?? null };
+  });
+}

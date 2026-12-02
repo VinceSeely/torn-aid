@@ -20,6 +20,7 @@ const required = [
   ['@grant GM_setValue', /@grant\s+GM_setValue/],
   ['@connect yata.yt', /@connect\s+yata\.yt/],
   ['@connect api.torn.com', /@connect\s+api\.torn\.com/],
+  ['@connect ffscouter.com', /@connect\s+ffscouter\.com/],
 ];
 
 const missing = required.filter(([, re]) => !re.test(block)).map(([label]) => label);
@@ -29,7 +30,7 @@ if (missing.length) {
 }
 
 // Guard against the bundle accidentally calling fetch directly. Requests must go through GM_xmlhttpRequest.
-if (/\bfetch\(\s*['"`]https?:\/\/(yata\.yt|api\.torn\.com)/.test(source)) {
+if (/\bfetch\(\s*['"`]https?:\/\/(yata\.yt|api\.torn\.com|ffscouter\.com)/.test(source)) {
   console.error(`FAIL: ${path} calls fetch() on an external API; use GM_xmlhttpRequest so @connect applies`);
   process.exit(1);
 }

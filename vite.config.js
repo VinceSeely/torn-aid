@@ -14,7 +14,7 @@ export default defineConfig({
         description: 'Torn City companion: flight inventory planner using YATA foreign stock and Torn market values.',
         match: ['https://www.torn.com/*'],
         grant: ['GM_xmlhttpRequest', 'GM_getValue', 'GM_setValue'],
-        connect: ['yata.yt', 'api.torn.com'],
+        connect: ['yata.yt', 'api.torn.com', 'ffscouter.com'],
         'run-at': 'document-end',
       },
       build: {
