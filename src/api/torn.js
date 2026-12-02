@@ -4,7 +4,7 @@ import { cached, getJson, setStored } from '../core/gm.js';
 import { setSetting } from '../core/settings.js';
 
 export const TORN_ITEMS_URL = 'https://api.torn.com/torn/?selections=items&comment=TornAid';
-const PRICES_CACHE_KEY = 'market_prices_v2'; // v2 also holds item types
+const PRICES_CACHE_KEY = 'market_prices_v3'; // v3 also holds item types and medical items
 // Torn recalculates market_value periodically; half an hour keeps us well under the API rate limit.
 const PRICES_TTL_MS = 30 * 60 * 1000;
 
@@ -43,12 +43,22 @@ export function parseItemTypes(payload) {
   return types;
 }
 
-/** Returns { prices, types, fetchedAt, stale }. Throws if no key is set and nothing is cached. */
+/** Medical items as { [itemId]: { name, effect } }, so the app can quote Torn's own wording for them. */
+export function parseMedical(payload) {
+  assertNoTornError(payload);
+  const meds = {};
+  for (const [id, item] of Object.entries(payload?.items ?? {})) {
+    if (String(item?.type).toLowerCase() === 'medical') meds[id] = { name: item.name ?? `Item ${id}`, effect: item.effect ?? item.description ?? '' };
+  }
+  return meds;
+}
+
+/** Returns { prices, types, meds, fetchedAt, stale }. Throws if no key is set and nothing is cached. */
 export function getMarketPrices(apiKey) {
   return cached(PRICES_CACHE_KEY, PRICES_TTL_MS, async () => {
     if (!apiKey) throw new Error('Add your Torn API key to load market prices');
     const payload = await getJson(`${TORN_ITEMS_URL}&key=${encodeURIComponent(apiKey)}`, 'Torn API');
-    return { prices: parseMarketPrices(payload), types: parseItemTypes(payload) };
+    return { prices: parseMarketPrices(payload), types: parseItemTypes(payload), meds: parseMedical(payload) };
   });
 }
 

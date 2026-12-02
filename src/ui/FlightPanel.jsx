@@ -17,11 +17,16 @@ import {
   Tabs,
   Typography,
 } from '@mui/material';
-import { getForeignStock } from '../api/yata.js';
+import { getForeignStock, getStockHistory } from '../api/yata.js';
+import { getTravelSetup } from '../api/travelSetup.js';
 import { getMarketPrices } from '../api/torn.js';
+import { readPageCapacity, readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
+import { analyseItem } from '../stock/history.js';
+import { stockStatus } from '../stock/status.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import CategoryFilter from './CategoryFilter.jsx';
+import ItemDetail from './ItemDetail.jsx';
 import ItemImage from './ItemImage.jsx';
 import PlanTab from './PlanTab.jsx';
 import { COUNTRIES } from '../data/countries.js';
@@ -48,8 +53,13 @@ export default function FlightPanel({ onKeySaved }) {
   const [mode, setMode] = useState('stock'); // 'stock' (per country) or 'plan' (routes from your cash and time)
   const [country, setCountry] = useState(Object.keys(COUNTRIES)[0]);
   const [categories, setCategories] = useState(() => getSetting('item_types'));
+  const [planeSetting, setPlaneSetting] = useState(() => getSetting('plan_plane'));
+  const [travel, setTravel] = useState(null); // what we could tell about the player's plane options
+  // The travel page states the real capacity, so it wins over the saved one.
+  const [capacity, setCapacity] = useState(() => readPageCapacity() ?? Number(getSetting('capacity')));
+  const [cash, setCash] = useState(() => String(readPageMoney() ?? ''));
+  const [selected, setSelected] = useState(null); // item id open in the detail view
   const apiKey = getSetting('api_key');
-  const capacity = getSetting('capacity');
 
   async function load(key = apiKey) {
     setLoading(true);
@@ -69,9 +79,28 @@ export default function FlightPanel({ onKeySaved }) {
 
   useEffect(() => {
     load();
+    const fromPage = readPageCapacity();
+    if (fromPage) setSetting('capacity', fromPage);
+    if (apiKey) {
+      getTravelSetup(apiKey).then(setTravel).catch((err) => setTravel({ setup: null, problems: [err.message] }));
+    }
   }, []);
 
+  const plane = planeSetting === 'auto' ? travel?.setup?.best ?? 'standard' : planeSetting;
+  const history = useMemo(() => getStockHistory(), [data]);
+  const meds = prices?.meds ?? NO_PRICES;
+
+  function choosePlane(value) {
+    setPlaneSetting(value);
+    setSetting('plan_plane', value);
+  }
+  function chooseCapacity(value) {
+    setCapacity(value);
+    setSetting('capacity', value);
+  }
+
   const marketPrices = prices?.prices ?? NO_PRICES;
+  const nowS = Math.floor(Date.now() / 1000);
   const itemTypes = prices?.types ?? NO_PRICES;
 
   function chooseCategories(next) {
@@ -109,6 +138,10 @@ export default function FlightPanel({ onKeySaved }) {
       {error && !data && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
       {priceError && <Alert severity="info" sx={{ mb: 1 }}>{priceError}</Alert>}
 
+      {selected != null ? (
+        <ItemDetail itemId={selected} countries={data?.countries} prices={marketPrices} types={itemTypes} meds={meds} history={history}
+          plane={plane} capacity={capacity} cash={Number(String(cash).replace(/[^\d.]/g, '')) || 0} onBack={() => setSelected(null)} />
+      ) : (<>
       <ToggleButtonGroup size="small" exclusive fullWidth value={mode} onChange={(_, v) => v && setMode(v)} color="primary" sx={{ mb: 1 }}>
         <ToggleButton value="stock">Stock</ToggleButton>
         <ToggleButton value="plan">Plan a route</ToggleButton>
@@ -121,7 +154,10 @@ export default function FlightPanel({ onKeySaved }) {
         </Typography>
       )}
 
-      {mode === 'plan' && <PlanTab countries={planCountries} prices={marketPrices} />}
+      {mode === 'plan' && (
+        <PlanTab countries={planCountries} prices={marketPrices} plane={plane} planeSetting={planeSetting} onPlaneSetting={choosePlane}
+          setup={travel} capacity={capacity} onCapacity={chooseCapacity} cash={cash} onCash={setCash} onSelectItem={setSelected} />
+      )}
 
       {mode === 'stock' && (<>
       <Tabs
@@ -160,11 +196,16 @@ export default function FlightPanel({ onKeySaved }) {
           </TableHead>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow key={row.id} hover onClick={() => setSelected(row.id)} sx={{ cursor: 'pointer' }} title="Open this item">
                 <TableCell>
                   <Stack direction="row" spacing={1} alignItems="center">
                     <ItemImage id={row.id} name={row.name} />
-                    <span>{row.name}</span>
+                    <span>
+                      {row.name}
+                      <Typography variant="caption" display="block" color="text.secondary">
+                        {stockStatus(analyseItem(history[country]?.[row.id], nowS), nowS).text}
+                      </Typography>
+                    </span>
                   </Stack>
                 </TableCell>
                 <TableCell align="right">{fmt(row.units)}</TableCell>
@@ -176,6 +217,7 @@ export default function FlightPanel({ onKeySaved }) {
           </TableBody>
         </Table>
       )}
+      </>)}
       </>)}
     </Paper>
   );

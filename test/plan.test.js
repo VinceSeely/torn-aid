@@ -40,7 +40,7 @@ test('round trips use the plane type', () => {
 
 test('only trips that fit in the time are planned', () => {
   // 100 minutes: Mexico fits (52), Japan (450) does not.
-  const plan = planRoute({ countries, prices, capacity: 10, money: 100_000, minutes: 100 });
+  const plan = planRoute({ tickets: false, countries, prices, capacity: 10, money: 100_000, minutes: 100 });
   assert.ok(plan.trips.length >= 1);
   assert.ok(plan.trips.every((t) => t.key === 'mex'));
   assert.ok(plan.minutesUsed <= 100);
@@ -48,12 +48,12 @@ test('only trips that fit in the time are planned', () => {
 
 test('with enough time it goes where the profit per minute is best', () => {
   // Japan: 10 items x 300 = 3000 per 450 min (6.7/min). Mexico: 10 x 50 = 500 per 52 min (9.6/min). Mexico wins first.
-  const plan = planRoute({ countries, prices, capacity: 10, money: 100_000, minutes: 500, restock: true });
+  const plan = planRoute({ tickets: false, countries, prices, capacity: 10, money: 100_000, minutes: 500, restock: true });
   assert.equal(plan.trips[0].key, 'mex');
 });
 
 test('profits are reinvested, and cash limits the first trip', () => {
-  const plan = planRoute({ countries, prices, capacity: 100, money: 1000, minutes: 200, restock: true });
+  const plan = planRoute({ tickets: false, countries, prices, capacity: 100, money: 1000, minutes: 200, restock: true });
   // 1000 cash buys 10 plushies, profit 500; the next trip has 1500 cash
   assert.equal(plan.trips[0].units, 10);
   assert.equal(plan.trips[0].moneyAfter, 1500);
@@ -62,16 +62,16 @@ test('profits are reinvested, and cash limits the first trip', () => {
 });
 
 test('without restock the same stock is not sold twice', () => {
-  const plan = planRoute({ countries: { mex: countries.mex }, prices, capacity: 40, money: 100_000, minutes: 200 });
+  const plan = planRoute({ tickets: false, countries: { mex: countries.mex }, prices, capacity: 40, money: 100_000, minutes: 200 });
   const bought = plan.trips.reduce((n, t) => n + t.units, 0);
   assert.equal(bought, 50); // only 50 plushies exist
-  const again = planRoute({ countries: { mex: countries.mex }, prices, capacity: 40, money: 100_000, minutes: 200, restock: true });
+  const again = planRoute({ tickets: false, countries: { mex: countries.mex }, prices, capacity: 40, money: 100_000, minutes: 200, restock: true });
   assert.ok(again.trips.reduce((n, t) => n + t.units, 0) > 50);
 });
 
 test('no money or no time gives an empty plan', () => {
-  assert.equal(planRoute({ countries, prices, capacity: 10, money: 0, minutes: 500 }).trips.length, 0);
-  assert.equal(planRoute({ countries, prices, capacity: 10, money: 1000, minutes: 10 }).trips.length, 0);
+  assert.equal(planRoute({ tickets: false, countries, prices, capacity: 10, money: 0, minutes: 500 }).trips.length, 0);
+  assert.equal(planRoute({ tickets: false, countries, prices, capacity: 10, money: 1000, minutes: 10 }).trips.length, 0);
 });
 
 test('back-to-back trips to one country fold into a row', () => {
@@ -81,4 +81,18 @@ test('back-to-back trips to one country fold into a row', () => {
     { key: 'jap', minutes: 450, spend: 1, profit: 9, moneyAfter: 16 },
   ]);
   assert.deepEqual(rows.map((r) => [r.key, r.count, r.minutes, r.profit, r.moneyAfter]), [['mex', 2, 104, 4, 7], ['jap', 1, 450, 9, 16]]);
+});
+
+test('the ticket comes out of cash and profit, and a trip has to pay for its own flight', () => {
+  const only = { mex: countries.mex };
+  const rich = { 1: 400 }; // 300 profit on each of the 50 plushies in stock = 15,000 before the ticket
+  const free = planRoute({ tickets: false, countries: only, prices: rich, capacity: 50, money: 100_000, minutes: 60 });
+  const paid = planRoute({ countries: only, prices: rich, capacity: 50, money: 100_000, minutes: 60 });
+  assert.equal(paid.trips[0].ticket, 6500); // Mexico, standard
+  assert.equal(paid.trips[0].profit, free.trips[0].profit - 6500);
+  assert.equal(paid.trips[0].spend, free.trips[0].spend + 6500);
+  // not enough profit to cover the ticket: no trip
+  assert.equal(planRoute({ countries: only, prices, capacity: 10, money: 100_000, minutes: 60 }).trips.length, 0);
+  // cash that cannot even buy the ticket
+  assert.equal(planRoute({ countries: only, prices: rich, capacity: 50, money: 6000, minutes: 60 }).trips.length, 0);
 });

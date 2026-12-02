@@ -1,6 +1,6 @@
 // Flight route planning from the money and time the player has. Pure.
 import { COUNTRIES } from '../data/countries.js';
-import { roundTripMinutes } from '../data/flights.js';
+import { roundTripMinutes, ticketCost } from '../data/flights.js';
 
 /**
  * The best basket to bring back from one country: maximise profit with at most `capacity` items, spending at most
@@ -46,11 +46,13 @@ const MAX_TRIPS = 80;
 /**
  * Chooses trips one after another until the time runs out. Each time it takes the destination with the most profit
  * per minute of flying that still fits, and the profit from a trip is cash for the next one.
+ * The ticket to get there comes out of the cash first and out of the profit, so a trip must pay for its own flight
+ * (the way home is taken to be free). Pass `tickets: false` to leave flight costs out.
  * Unless `restock` is true, stock bought on one trip is gone for the next trip to the same country, because YATA
  * only tells us the stock now, not when it refills.
  * countries: YATA's { key: { stocks: [{ id, name, quantity, cost }] } }; prices: { itemId: marketValue }.
  */
-export function planRoute({ countries, prices, capacity, money, minutes, plane = 'standard', restock = false }) {
+export function planRoute({ countries, prices, capacity, money, minutes, plane = 'standard', restock = false, tickets = true }) {
   const left = {}; // remaining stock: left[country][itemId] = quantity
   for (const [key, c] of Object.entries(countries ?? {})) {
     left[key] = Object.fromEntries((c.stocks ?? []).map((s) => [s.id, s.quantity]));
@@ -67,22 +69,26 @@ export function planRoute({ countries, prices, capacity, money, minutes, plane =
     for (const key of Object.keys(COUNTRIES)) {
       const flight = roundTripMinutes(key, plane);
       if (!flight || flight > timeLeft || !costs[key]) continue;
+      const ticket = tickets ? ticketCost(key, plane) ?? 0 : 0;
+      if (cash <= ticket) continue;
       const items = costs[key].map((s) => ({ ...s, quantity: restock ? s.quantity : left[key][s.id], market: prices[s.id] }));
-      const basket = bestBasket(items.filter((i) => i.market != null), { capacity, money: cash });
-      if (basket.profit <= 0) continue;
-      const perMinute = basket.profit / flight;
-      if (!best || perMinute > best.perMinute) best = { key, flight, basket, perMinute };
+      const basket = bestBasket(items.filter((i) => i.market != null), { capacity, money: cash - ticket });
+      const net = basket.profit - ticket;
+      if (net <= 0) continue;
+      const perMinute = net / flight;
+      if (!best || perMinute > best.perMinute) best = { key, flight, basket, ticket, net, perMinute };
     }
     if (!best) break;
     if (!restock) for (const p of best.basket.picks) left[best.key][p.id] -= p.count;
-    cash += best.basket.profit;
+    cash += best.net;
     timeLeft -= best.flight;
     trips.push({
       key: best.key,
       country: COUNTRIES[best.key],
       minutes: best.flight,
-      spend: best.basket.spend,
-      profit: best.basket.profit,
+      ticket: best.ticket,
+      spend: best.basket.spend + best.ticket,
+      profit: best.net,
       units: best.basket.units,
       picks: best.basket.picks.map((p) => ({ ...p, name: p.name ?? names[p.id] })),
       moneyAfter: cash,

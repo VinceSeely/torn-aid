@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
-  Alert, Button, Checkbox, FormControlLabel, MenuItem, Stack, Table, TableBody, TableCell, TableHead,
+  Alert, Checkbox, FormControlLabel, MenuItem, Stack, Table, TableBody, TableCell, TableHead,
   TableRow, TextField, Typography,
 } from '@mui/material';
-import { readPageCapacity, readPageMoney } from '../core/page.js';
+import { readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES } from '../data/flights.js';
 import { groupTrips, planRoute } from '../planner/plan.js';
@@ -19,22 +19,22 @@ function duration(minutes) {
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
 }
 
-/** Plan flights from the cash and time you have: which countries, in which order, and what to buy. */
-export default function PlanTab({ countries, prices }) {
+/**
+ * Plan flights from the cash and time you have: which countries, in which order, and what to buy.
+ * `plane` is the plane actually used (the detected one when the setting is Auto); `planeSetting` is what the player chose.
+ */
+export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, onSelectItem, cash, onCash }) {
   const pageMoney = useMemo(() => readPageMoney(), []);
-  const pageCapacity = useMemo(() => readPageCapacity(), []);
-  const [cash, setCash] = useState(() => String(pageMoney ?? ''));
   const [hours, setHours] = useState(() => String(getSetting('plan_hours')));
-  const [plane, setPlane] = useState(() => getSetting('plan_plane'));
   const [restock, setRestock] = useState(() => getSetting('plan_restock'));
-  const [capacity, setCapacity] = useState(() => Number(getSetting('capacity')));
+  const [tickets, setTickets] = useState(() => getSetting('plan_tickets'));
 
-  const cashN = Math.max(0, Number(cash.replace(/[^\d.]/g, '')) || 0);
+  const cashN = Math.max(0, Number(String(cash).replace(/[^\d.]/g, '')) || 0);
   const minutes = Math.max(0, Math.round((Number(hours) || 0) * 60));
 
   const plan = useMemo(
-    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity, money: cashN, minutes, plane, restock }) : null),
-    [countries, prices, capacity, cashN, minutes, plane, restock],
+    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity, money: cashN, minutes, plane, restock, tickets }) : null),
+    [countries, prices, capacity, cashN, minutes, plane, restock, tickets],
   );
   const rows = useMemo(() => (plan ? groupTrips(plan.trips) : []), [plan]);
 
@@ -43,45 +43,61 @@ export default function PlanTab({ countries, prices }) {
     setSetting(name, value);
   }
 
+  const detected = setup?.setup;
+  const autoLabel = `Auto (${PLANES[detected?.best ?? 'standard'].label.split(' (')[0]})`;
+
   return (
     <Stack spacing={1.5}>
       <Stack direction="row" spacing={1}>
-        <TextField size="small" fullWidth label="Cash to spend" value={cash} onChange={(e) => setCash(e.target.value)}
+        <TextField size="small" fullWidth label="Cash to spend" value={cash} onChange={(e) => onCash(e.target.value)}
           helperText={pageMoney ? 'Filled from the page' : 'Type your cash on hand'} />
         <TextField size="small" label="Hours" type="number" value={hours} sx={{ width: 110 }}
           onChange={(e) => { setHours(e.target.value); setSetting('plan_hours', Number(e.target.value) || 0); }}
           inputProps={{ min: 0, step: 0.5 }} helperText="Time to spend" />
       </Stack>
       <Stack direction="row" spacing={1}>
-        <TextField size="small" select fullWidth label="Plane" value={plane} onChange={(e) => remember('plan_plane', e.target.value, setPlane)}>
+        <TextField size="small" select fullWidth label="Plane" value={planeSetting} onChange={(e) => onPlaneSetting(e.target.value)}
+          helperText={planeSetting === 'auto' ? `Using ${PLANES[plane].label}` : undefined}>
+          <MenuItem value="auto">{autoLabel}</MenuItem>
           {Object.entries(PLANES).map(([key, p]) => <MenuItem key={key} value={key}>{p.label}</MenuItem>)}
         </TextField>
         <TextField size="small" type="number" label="Carry" value={capacity} sx={{ width: 110 }}
-          onChange={(e) => { const v = Math.max(1, Math.floor(Number(e.target.value)) || 1); setCapacity(v); setSetting('capacity', v); }}
-          helperText="Items per trip" />
+          onChange={(e) => onCapacity(Math.max(1, Math.floor(Number(e.target.value)) || 1))} helperText="Items per trip" />
       </Stack>
-      {pageCapacity && pageCapacity !== capacity && (
-        <Button size="small" onClick={() => { setCapacity(pageCapacity); setSetting('capacity', pageCapacity); }}>
-          Use {pageCapacity} from this page
-        </Button>
+      {detected && (
+        <Typography variant="caption" color="text.secondary">
+          Detected from your account: private jet {detected.privateJet == null ? 'unknown' : detected.privateJet ? 'yes' : 'no'}
+          {detected.jetNote ? ` (${detected.jetNote})` : ''}; airstrip {detected.airstrip == null ? 'unknown' : detected.airstrip ? 'yes' : 'no'}.
+        </Typography>
       )}
-      <FormControlLabel
-        control={<Checkbox size="small" checked={restock} onChange={(e) => remember('plan_restock', e.target.checked, setRestock)} />}
-        label="Assume stock refills between trips"
-      />
+      {setup?.problems?.length > 0 && (
+        <Typography variant="caption" color="warning.main">
+          Could not read all of your account ({setup.problems[0]}). Pick your plane by hand if Auto is wrong.
+        </Typography>
+      )}
+      <Stack direction="row" useFlexGap flexWrap="wrap">
+        <FormControlLabel
+          control={<Checkbox size="small" checked={tickets} onChange={(e) => remember('plan_tickets', e.target.checked, setTickets)} />}
+          label="Count ticket costs"
+        />
+        <FormControlLabel
+          control={<Checkbox size="small" checked={restock} onChange={(e) => remember('plan_restock', e.target.checked, setRestock)} />}
+          label="Assume stock refills between trips"
+        />
+      </Stack>
 
       {!countries && <Alert severity="info">Stock has not loaded yet.</Alert>}
       {countries && Object.keys(prices).length === 0 && <Alert severity="info">Market prices are needed to plan. Check your Torn API key.</Alert>}
       {countries && cashN === 0 && <Alert severity="info">Enter the cash you have.</Alert>}
       {plan && plan.trips.length === 0 && (
-        <Alert severity="warning">Nothing profitable fits in that time and cash. Try more time or cash, or a faster plane.</Alert>
+        <Alert severity="warning">Nothing profitable fits in that time and cash{tickets ? ' once tickets are paid' : ''}. Try more time or cash, or a faster plane.</Alert>
       )}
 
       {plan && plan.trips.length > 0 && (
         <>
           <Alert severity="success" icon={false}>
             <b>{plan.trips.length} {plan.trips.length === 1 ? 'trip' : 'trips'}</b> in {duration(plan.minutesUsed)}
-            {plan.minutesLeft > 0 ? ` (${duration(plan.minutesLeft)} spare)` : ''}: about <b>{money(plan.totalProfit)}</b> profit.
+            {plan.minutesLeft > 0 ? ` (${duration(plan.minutesLeft)} spare)` : ''}: about <b>{money(plan.totalProfit)}</b> profit{tickets ? ' after tickets' : ''}.
             {' '}Cash {money(plan.startMoney)} to {money(plan.endMoney)}.
           </Alert>
           <Table size="small" sx={tableSx}>
@@ -103,7 +119,8 @@ export default function PlanTab({ countries, prices }) {
                     </Typography>
                     <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ mt: 0.25 }}>
                       {r.picks.map((p) => (
-                        <Stack key={p.id} direction="row" spacing={0.5} alignItems="center">
+                        <Stack key={p.id} direction="row" spacing={0.5} alignItems="center" onClick={() => onSelectItem?.(p.id)}
+                          sx={{ cursor: onSelectItem ? 'pointer' : 'default' }} title="Open this item">
                           <ItemImage id={p.id} name={p.name} size={22} />
                           <Typography variant="caption" color="text.secondary">{p.name} ×{p.count}</Typography>
                         </Stack>
@@ -118,8 +135,9 @@ export default function PlanTab({ countries, prices }) {
             </TableBody>
           </Table>
           <Typography variant="caption" color="text.secondary">
-            An estimate. It sells at Torn's market value, ignores fees and flight delays, and uses YATA's stock as it is now
+            An estimate. It sells at Torn's market value, ignores selling fees and delays, and uses YATA's stock as it is now
             (updated about hourly).{restock ? '' : ' Stock bought on one trip is not counted again on the next.'}
+            {tickets ? ' Spend includes the ticket there; the way home is taken to be free.' : ''}
           </Typography>
         </>
       )}

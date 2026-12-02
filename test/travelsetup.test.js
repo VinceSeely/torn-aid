@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { findPrivateJetStock, hasAirstrip, parseOwnedShares, travelSetup } from '../src/api/travelSetup.js';
+
+test('reads the shares owned, keyed by stock id', () => {
+  assert.deepEqual(parseOwnedShares({ stocks: { 5: { stock_id: 5, total_shares: 9000000 }, 7: { total_shares: 12 } } }), { 5: 9000000, 7: 12 });
+  assert.deepEqual(parseOwnedShares({}), {});
+  assert.throws(() => parseOwnedShares({ error: { code: 16, error: 'Access level of this key is not high enough' } }), /Torn API error 16/);
+});
+
+test('finds the private jet stock by its benefit, or by the WLT acronym', () => {
+  const byBenefit = { stocks: { 4: { name: 'Other', acronym: 'OTH', benefit: { requirement: 1, description: 'Something else' } },
+    9: { name: 'Wind Lines Travel', acronym: 'WLT', benefit: { requirement: 9000000, description: 'Free private jet access' } } } };
+  assert.deepEqual(findPrivateJetStock(byBenefit), { id: '9', name: 'Wind Lines Travel', requirement: 9000000 });
+  const byAcronym = { stocks: { 3: { name: 'Wind Lines Travel', acronym: 'WLT', benefit: { requirement: 5 } } } };
+  assert.equal(findPrivateJetStock(byAcronym).id, '3');
+  assert.equal(findPrivateJetStock({ stocks: {} }), null);
+});
+
+test('an airstrip needs a private island with that modification', () => {
+  assert.equal(hasAirstrip({ properties: { 1: { property: 'Mansion' } } }), false);
+  assert.equal(hasAirstrip({ properties: { 1: { property: 'Private Island', modifications: ['Airstrip', 'Sauna'] } } }), true);
+  assert.equal(hasAirstrip({ properties: { 1: { property: 'Private Island', modifications: ['Sauna'] } } }), false);
+  assert.equal(hasAirstrip({ properties: { 1: { property: 'Private Island' } } }), null); // cannot see upgrades
+});
+
+test('the best plane is the fastest one that needs nothing bought', () => {
+  const jet = { id: '9', name: 'WLT', requirement: 100 };
+  assert.equal(travelSetup({ shares: { 9: 100 }, jetStock: jet, airstrip: true }).best, 'private');
+  assert.equal(travelSetup({ shares: { 9: 99 }, jetStock: jet, airstrip: true }).best, 'airstrip');
+  assert.equal(travelSetup({ shares: { 9: 99 }, jetStock: jet, airstrip: false }).best, 'standard');
+  const unknown = travelSetup({ shares: null, jetStock: jet, airstrip: null });
+  assert.deepEqual([unknown.privateJet, unknown.airstrip, unknown.best], [null, null, 'standard']);
+  assert.match(travelSetup({ shares: { 9: 40 }, jetStock: jet, airstrip: false }).jetNote, /40 of 100 shares/);
+});

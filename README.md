@@ -35,6 +35,19 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
    - **Your faction ID** (optional): only needed if Torn will not tell us your faction from your key.
 4. Click Save. The War panel opens and loads. Changing the key clears the cached faction lookup, so the new key's faction is used straight away.
 
+### Refill estimates and the item view
+
+- **History:** YATA only publishes the stock as it is now (refreshed about hourly), so it has no history to fetch. Torn Aid records every YATA update in your browser (4 days kept) and works out refills from that. A restock is a rise in quantity between two updates; the gaps between restocks give the cycle. It starts empty, so each item says **Learning** until it has seen enough, and it needs a few restock cycles before the estimates settle. It only collects while the script is running, so the more you browse Torn the better it gets. Estimates are only as precise as YATA's updates, about an hour.
+- **Status line:** under each item in the Stock table, for example "restocked 1h 00m ago · next ~2h 00m · empties ~1h 20m", or "restock overdue by 10m", or "out for 2h 00m".
+- **Item view:** click any item in the Stock table, or in a route plan, to open it. It shows every country that sells it, ranked by net profit per hour of flying, with the flight time, cost, stock now and the stock expected when you land (from the pace it has been selling at). The best country gets a plain recommendation: leave now, or **leave in N minutes** to land just after the expected restock, or a warning when a restock looks overdue or no cycle has been seen yet.
+- **Bring medical supplies?** The advice goes by how long you would wait abroad. Time in the air is safe, so landing with stock and leaving at once means no; a wait longer than your limit (default 15 minutes, change it in Settings) means yes; and when the restock time is unknown it says maybe. The item list is quoted from Torn's own description of your Ipecac and first aid kit items, so you can see what they do. This is a simple rule of mine; tell me if yours is different.
+
+### Your plane, capacity and ticket costs
+
+- **Plane (Auto):** the Plane box defaults to **Auto**, which uses the fastest plane that needs nothing bought. Private jet is assumed when your shares in the private jet stock (Wind Lines Travel) reach what Torn says the benefit needs. Airstrip is assumed when you own a private island with the airstrip modification. Business class can always be bought, so it is never assumed: pick it yourself. These checks use your API key, which needs access to your stocks and properties (a Public key cannot read them). When something cannot be read, the panel says what and you pick the plane by hand. Results are cached for 6 hours.
+- **Capacity:** when the travel page says "You are carrying 1 / 11 items", the 11 is used and saved automatically.
+- **Ticket costs:** plans and the item view subtract the ticket to get there (Mexico $6,500 up to South Africa $40,000 on a standard airliner), so a trip has to pay for its own flight. The way home is taken to be free. Untick **Count ticket costs** to leave them out. Prices and times are in `src/data/flights.js`, from Torn's usual figures. Business class is assumed to cost 4 times the standard ticket; check that, and the others, against the travel agency page.
+
 ### Planning a route from your cash and time
 
 Open **Flights**, then **Plan a route**. Enter the cash you want to spend and the hours you have, pick your plane, and check how many items you carry. The plan lists the trips in order: where to fly, how long the round trip takes, what to buy there, what it costs and the profit.
@@ -42,7 +55,7 @@ Open **Flights**, then **Plan a route**. Enter the cash you want to spend and th
 - **Cash** is filled from Torn's sidebar money figure when the page has it. **Carry** can be filled from the travel page's "You are carrying 1 / 11" line with one click. Your hours, plane and carry are saved.
 - **How it chooses:** each time it picks the country with the most profit per minute of flying that still fits in the time you have left, buys the best basket with the cash it has (limited by both your carrying capacity and your cash), and counts the profit as cash for the next trip. Repeat trips to one country are folded into one row such as "3 × Mexico".
 - **Stock:** unless you tick "Assume stock refills between trips", stock bought on one trip is gone for the next trip to the same country, because YATA only reports stock as it is now. That makes plans spread across countries.
-- **Plane times:** standard one-way times are Mexico 26, Cayman 35, Canada 41, Hawaii 134, UK 159, Argentina 167, Switzerland 175, Japan 225, China 242, UAE 271 and South Africa 297 minutes. Airstrip, private jet and business class cut them by 30%, 50% and 70%. These are Torn's usual figures, kept in `src/data/flights.js`. Check them against the travel page.
+- **Plane times (see also Auto above):** standard one-way times are Mexico 26, Cayman 35, Canada 41, Hawaii 134, UK 159, Argentina 167, Switzerland 175, Japan 225, China 242, UAE 271 and South Africa 297 minutes. Airstrip, private jet and business class cut them by 30%, 50% and 70%. These are Torn's usual figures, kept in `src/data/flights.js`. Check them against the travel page.
 - **It is an estimate.** It sells at Torn's market value, ignores selling fees and delays, and the basket is built greedily when both cash and capacity limit it.
 
 ### Reading the panel
@@ -119,12 +132,12 @@ How updates work: the built script carries `@downloadURL` and `@updateURL` point
 - `src/api/yata.js`: reads YATA's foreign-stock export, with a client-side cache and stale fallback.
 - `src/planner/rank.js`: pure ranking logic (profit = units × (market − abroad cost)), tested in `test/`.
 - `src/war/targets.js`: pure logic that turns a faction's member list into ranked targets, tested in `test/`.
-- `src/planner/categories.js`: item categories and the filter. `src/planner/plan.js`, `src/data/flights.js`: the route planner and flight times. `src/core/page.js` reads cash and carry from Torn's page.
+- `src/stock/history.js`, `trip.js`, `status.js`: recorded stock history and refill estimates, per-item trip advice, and the status wording. `src/api/travelSetup.js`: detects private jet and airstrip from your account. `src/planner/categories.js`: item categories and the filter. `src/planner/plan.js`, `src/data/flights.js`: the route planner and flight times. `src/core/page.js` reads cash and carry from Torn's page.
 - `src/war/war.js`, `ff.js`, `alerts.js`, `chain.js`: pure logic for the ranked war and war bar, fair fight ranking, hospital alerts and the chain timer and its alerts.
 - `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.
 - `src/core/settings.js`, `notify.js`: the player's settings and the alert beep.
-- `src/ui/`: `layout.js` (shared sizes that fit any window), `useDraggable.js` (moving the widget), `PlanTab`, `FfFilter`, `ItemImage`, `CategoryFilter`, `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
+- `src/ui/`: `layout.js` (shared sizes that fit any window), `useDraggable.js` (moving the widget), `PlanTab`, `FfFilter`, `ItemImage`, `CategoryFilter`, `ItemDetail`, `App` (buttons, toast), `WarPanel`, `WarBar`, `ChainPanel`, `ChainTimer`, `SettingsPanel`.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
 - `vite.config.js`: builds `torn-aid.user.js` through `vite-plugin-monkey`.
