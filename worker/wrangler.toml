@@ -1,0 +1,19 @@
+name = "torn-aid-war-room"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# One Durable Object per faction holds its war room. SQLite-backed objects are available on the free plan.
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "WarRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WarRoom"]
+
+[vars]
+TORN_API_BASE = "https://api.torn.com/v2"
+ALLOWED_ORIGIN = "https://www.torn.com"
+
+# The secret that signs sign-in tokens is not kept here. Set it once with:  npx wrangler secret put SESSION_SECRET
+# (the deploy workflow does this from the WAR_SESSION_SECRET repository secret).

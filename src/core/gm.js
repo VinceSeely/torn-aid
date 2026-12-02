@@ -11,13 +11,14 @@ export function setStored(key, value) {
   GM_setValue(PREFIX + key, value);
 }
 
-/** GET with GM_xmlhttpRequest, so the userscript's @connect rules apply. Resolves { status, text } for any HTTP status. */
-export function request(url, label, { headers } = {}) {
+/** A request through GM_xmlhttpRequest (GET unless told otherwise), so the userscript's @connect rules apply. Resolves { status, text } for any HTTP status. */
+export function request(url, label, { headers, method = 'GET', body } = {}) {
   return new Promise((resolve, reject) => {
     GM_xmlhttpRequest({
-      method: 'GET',
+      method,
       url,
       headers,
+      data: body,
       timeout: 15000,
       onload: (res) => resolve({ status: res.status, text: res.responseText }),
       onerror: () => reject(new Error(`${label} network error`)),

@@ -193,3 +193,12 @@ npm run ci   # tests, build, userscript header check
 ```
 
 The built script is `dist/torn-aid.user.js`. CI uploads it as the `torn-aid-userscript` artifact.
+
+## War room server (in progress)
+
+`worker/` holds a small Cloudflare Worker for faction war claiming, and `.github/workflows/deploy-worker.yml` tests it and deploys it once Cloudflare secrets exist. It is **not deployed yet and the script does not use it yet**.
+
+- **What it does:** one shared room per faction. Members claim an enemy member, so nobody else can; claims expire after 5 minutes (15 at most), one person can hold 3, **claim first** hands two members different targets, and the room has shared war notes.
+- **Sign-in:** a member's Torn key is sent once to `POST /auth`, checked against Torn's `/user/basic` and `/user/faction`, and forgotten. The Worker returns a signed token (7 days) with their player and faction, and uses it from then on. The key is never stored, never put in a URL, and never appears in an error. The faction comes from the token, so a member can only reach their own faction's room.
+- **Tests:** `npm test` runs the Worker's 28 tests (rules, sign-in, and the whole API against a stand-in for Cloudflare's Durable Objects). It was also run in Cloudflare's real local runtime with `wrangler dev` and exercised over HTTP.
+- **To deploy later:** add repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `WAR_SESSION_SECRET` (a long random string). Without them the workflow only runs the tests.

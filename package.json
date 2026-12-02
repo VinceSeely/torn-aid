@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js worker/test/*.test.js",
     "verify": "node scripts/check-userscript.mjs dist/torn-aid.user.js",
     "ci": "npm test && npm run build && npm run verify"
   },
