@@ -6,7 +6,7 @@ Torn City companion, built as a single MUI-styled userscript. The first feature 
 
 The flight planner, war targets, FF estimates, hospital alerts, war bar, chain targets, chain timer and chain alerts work end to end against stubbed APIs: the built userscript has been rendered in headless Chromium with fake YATA and Torn responses. It hasn't yet been loaded in Tampermonkey on a real Torn page or called against the live APIs.
 
-Market prices come from the Torn API (`torn?selections=items`, field `market_value`) using the player's own key. Carrying capacity is a setting the player enters (default 35).
+Market prices come from the Torn API (`torn?selections=items`, field `market_value`) using the player's own key. Carrying capacity comes from the travel page when it shows it, otherwise from what the player enters.
 
 ## Using it
 
@@ -30,7 +30,7 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 3. For everything else, open **Settings** and enter:
    - **Torn API key**: your own key. Public access is enough. Create one in Torn under Settings, API Keys.
    - **FFScouter key** (optional): from ffscouter.com. Without it there are no fair fight estimates and no target search.
-   - **Items you can carry**: how many items you can bring back on one trip. The default is 35, which is a placeholder, so set your real number.
+   - **Items you can carry**: how many items you can bring back on one trip. Until you set it, 5 is only an assumption and the Plan tab marks it as assumed, so set your real number.
    - **Faction to target outside a war** (optional): a faction ID. During a ranked war the war enemy is used instead.
    - **Your faction ID** (optional): only needed if Torn will not tell us your faction from your key.
 4. Click Save. The War panel opens and loads. Changing the key clears the cached faction lookup, so the new key's faction is used straight away.
@@ -55,7 +55,9 @@ A GitHub Actions workflow, `.github/workflows/collect-stock.yml`, runs once an h
 ### Your plane, capacity and ticket costs
 
 - **Plane (Auto):** the Plane box defaults to **Auto**, which uses the fastest plane that needs nothing bought. Private jet is assumed when your shares in the private jet stock (Wind Lines Travel) reach what Torn says the benefit needs. Airstrip is assumed when you own a private island with the airstrip modification. Business class can always be bought, so it is never assumed: pick it yourself. These checks use your API key, which needs access to your stocks and properties (a Public key cannot read them). When something cannot be read, the panel says what and you pick the plane by hand. Results are cached for 6 hours.
-- **Capacity:** when the travel page says "You are carrying 1 / 11 items", the 11 is used and saved automatically.
+- **Capacity:** Torn only prints "You are carrying 1 / 11 items" while you are abroad, so that is the only time the script can read your capacity from the page (the 11 is then used and saved). At home it uses the number you entered, and says whether it is **from the travel page**, **set by you** or **assumed**. Your capacity adds up from several things (your base, property, a suitcase, faction perks), and the script does not add those up itself, because Torn's perk wording and numbers are not something I could confirm. Enter your total.
+- **Extra later:** put the extra items you expect to get, for example +9 when you become a full faction member, in **Extra later** and tick **Plan with it** to plan for the bigger total (shown as, say, "26 items"). Untick it to go back to what you carry now. It is kept separate so a plan never assumes items you do not have yet.
+- **Check my travel data:** a button in the Plan tab that asks Torn for exactly what the detection reads (your properties and their upgrades, perk lines that mention travel or carrying, and your private jet stock holding) and prints it as plain lines, never showing your key. Use it when Auto picks the wrong plane. An airstrip is recognised under the names Airstrip, Landing strip, Runway and Airfield, on a Private Island.
 - **Ticket costs:** plans and the item view subtract the ticket to get there (Mexico $6,500 up to South Africa $40,000 on a standard airliner), so a trip has to pay for its own flight. The way home is taken to be free. Untick **Count ticket costs** to leave them out. Prices and times are in `src/data/flights.js`, from Torn's usual figures. Business class is assumed to cost 4 times the standard ticket; check that, and the others, against the travel agency page.
 
 ### Planning a route from your cash and time

@@ -55,8 +55,12 @@ export default function FlightPanel({ onKeySaved }) {
   const [categories, setCategories] = useState(() => getSetting('item_types'));
   const [planeSetting, setPlaneSetting] = useState(() => getSetting('plan_plane'));
   const [travel, setTravel] = useState(null); // what we could tell about the player's plane options
-  // The travel page states the real capacity, so it wins over the saved one.
-  const [capacity, setCapacity] = useState(() => readPageCapacity() ?? Number(getSetting('capacity')));
+  // The travel page states the real capacity (while abroad), so it wins over the saved one.
+  const pageCapacity = useMemo(() => readPageCapacity(), []);
+  const [capacity, setCapacity] = useState(() => pageCapacity ?? Number(getSetting('capacity')));
+  const [capacityYours, setCapacityYours] = useState(() => getSetting('capacity_set'));
+  const [bonus, setBonus] = useState(() => Number(getSetting('capacity_bonus')));
+  const [useBonus, setUseBonus] = useState(() => getSetting('capacity_use_bonus'));
   const [cash, setCash] = useState(() => String(readPageMoney() ?? ''));
   const [selected, setSelected] = useState(null); // item id open in the detail view
   const [historyTick, setHistoryTick] = useState(0); // bumps when shared history has been merged in
@@ -98,8 +102,21 @@ export default function FlightPanel({ onKeySaved }) {
   }
   function chooseCapacity(value) {
     setCapacity(value);
+    setCapacityYours(true);
     setSetting('capacity', value);
+    setSetting('capacity_set', true);
   }
+  function chooseBonus(value) {
+    setBonus(value);
+    setSetting('capacity_bonus', value);
+  }
+  function chooseUseBonus(value) {
+    setUseBonus(value);
+    setSetting('capacity_use_bonus', value);
+  }
+  // What plans use: the carry you have now, plus the extra you expect when you tick it.
+  const planCapacity = capacity + (useBonus ? bonus : 0);
+  const capacitySource = pageCapacity ? 'page' : capacityYours ? 'you' : 'assumed';
 
   const marketPrices = prices?.prices ?? NO_PRICES;
   const nowS = Math.floor(Date.now() / 1000);
@@ -113,8 +130,8 @@ export default function FlightPanel({ onKeySaved }) {
   const countryData = data?.countries?.[country];
 
   const rows = useMemo(
-    () => (countryData ? rankStock(filterByCategory(countryData.stocks, itemTypes, categories), { capacity, marketPrices }) : []),
-    [countryData, capacity, marketPrices, itemTypes, categories],
+    () => (countryData ? rankStock(filterByCategory(countryData.stocks, itemTypes, categories), { capacity: planCapacity, marketPrices }) : []),
+    [countryData, planCapacity, marketPrices, itemTypes, categories],
   );
   const planCountries = useMemo(
     () => filterCountries(data?.countries, itemTypes, categories),
@@ -142,7 +159,7 @@ export default function FlightPanel({ onKeySaved }) {
 
       {selected != null ? (
         <ItemDetail itemId={selected} countries={data?.countries} prices={marketPrices} types={itemTypes} meds={meds} history={history}
-          plane={plane} capacity={capacity} cash={Number(String(cash).replace(/[^\d.]/g, '')) || 0} onBack={() => setSelected(null)} />
+          plane={plane} capacity={planCapacity} cash={Number(String(cash).replace(/[^\d.]/g, '')) || 0} onBack={() => setSelected(null)} />
       ) : (<>
       <ToggleButtonGroup size="small" exclusive fullWidth value={mode} onChange={(_, v) => v && setMode(v)} color="primary" sx={{ mb: 1 }}>
         <ToggleButton value="stock">Stock</ToggleButton>
@@ -158,7 +175,8 @@ export default function FlightPanel({ onKeySaved }) {
 
       {mode === 'plan' && (
         <PlanTab countries={planCountries} prices={marketPrices} plane={plane} planeSetting={planeSetting} onPlaneSetting={choosePlane}
-          setup={travel} capacity={capacity} onCapacity={chooseCapacity} cash={cash} onCash={setCash} onSelectItem={setSelected} />
+          setup={travel} capacity={capacity} onCapacity={chooseCapacity} capacitySource={capacitySource}
+          bonus={bonus} onBonus={chooseBonus} useBonus={useBonus} onUseBonus={chooseUseBonus} cash={cash} onCash={setCash} onSelectItem={setSelected} />
       )}
 
       {mode === 'stock' && (<>

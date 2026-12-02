@@ -36,14 +36,41 @@ export function findPrivateJetStock(payload) {
   return fallback;
 }
 
+// Torn may name a thing with a plain string or with an object, so take whichever is there.
+const nameOf = (x) => (typeof x === 'string' ? x : String(x?.name ?? x?.title ?? x?.property ?? ''));
+const AIRSTRIP = /air\s*strip|landing\s*strip|runway|airfield/i;
+
+/** Property entries as [{ name, mods: [string] }], whether Torn sends a list or an object keyed by id. */
+export function readProperties(payload) {
+  const raw = payload?.properties;
+  const list = Array.isArray(raw) ? raw : Object.values(raw ?? {});
+  return list.map((p) => {
+    const mods = p?.modifications ?? p?.upgrades;
+    return { name: nameOf(p?.property ?? p?.name ?? p), mods: Array.isArray(mods) ? mods.map(nameOf) : Object.values(mods ?? {}).map(nameOf), seenMods: mods != null };
+  });
+}
+
 /** true / false, or null when the properties list does not say. */
 export function hasAirstrip(payload) {
   assertNoTornError(payload);
-  const props = Object.values(payload?.properties ?? {});
-  const islands = props.filter((p) => /private\s*island/i.test(String(p?.property ?? p?.name ?? '')));
+  const islands = readProperties(payload).filter((p) => /private\s*island/i.test(p.name));
   if (islands.length === 0) return false;
-  if (islands.every((p) => !Array.isArray(p?.modifications))) return null; // owns one but we cannot see its upgrades
-  return islands.some((p) => (p.modifications ?? []).some((m) => /airstrip/i.test(String(m))));
+  if (islands.every((p) => !p.seenMods)) return null; // owns one but we cannot see its upgrades
+  return islands.some((p) => p.mods.some((m) => AIRSTRIP.test(m)));
+}
+
+/** Perk lines that mention travel or carrying, as "source: text", from `user?selections=perks`. Shown, never summed. */
+export function travelPerkLines(payload) {
+  assertNoTornError(payload);
+  const lines = [];
+  for (const [source, perks] of Object.entries(payload ?? {})) {
+    if (!Array.isArray(perks)) continue;
+    for (const perk of perks) {
+      const text = nameOf(perk);
+      if (/travel|carry|capacity|suitcase|luggage|airstrip|flight/i.test(text)) lines.push(`${source.replace(/_perks?$/, '')}: ${text}`);
+    }
+  }
+  return lines;
 }
 
 /**
@@ -87,4 +114,41 @@ export function getTravelSetup(apiKey) {
     });
     return { setup, problems };
   });
+}
+
+/**
+ * Asks Torn for exactly what the detection reads and reports it in plain lines, so a wrong guess can be seen and
+ * fixed. Nothing here is cached. It shows names and counts only: never the key.
+ */
+export async function getTravelDiagnostics(apiKey) {
+  if (!apiKey) throw new Error('Add your Torn API key first');
+  const key = encodeURIComponent(apiKey);
+  const base = 'https://api.torn.com';
+  const get = (path) => getJson(`${base}/${path}&comment=TornAid&key=${key}`, 'Torn API');
+  const lines = [];
+  const attempt = async (label, run) => {
+    try {
+      lines.push(...(await run()));
+    } catch (err) {
+      lines.push(`${label}: could not read (${err.message})`);
+    }
+  };
+  await attempt('Properties', async () => {
+    const payload = await get('user/?selections=properties');
+    assertNoTornError(payload);
+    const props = readProperties(payload);
+    if (props.length === 0) return ['Properties: none listed'];
+    return props.map((p) => `Property: ${p.name || '(no name)'}${p.seenMods ? ` — upgrades: ${p.mods.join(', ') || 'none'}` : ' — upgrades not shown'}`);
+  });
+  await attempt('Perks', async () => {
+    const payload = await get('user/?selections=perks');
+    const found = travelPerkLines(payload);
+    return found.length ? found.map((l) => `Perk ${l}`) : [`Perks: none mention travel or carrying (sources seen: ${Object.keys(payload ?? {}).join(', ') || 'none'})`];
+  });
+  await attempt('Stocks', async () => {
+    const [owned, stock] = await Promise.all([get('user/?selections=stocks').then(parseOwnedShares), get('torn/?selections=stocks').then(findPrivateJetStock)]);
+    if (!stock) return ["Private jet stock: not found in Torn's stock list"];
+    return [`Private jet stock: ${stock.name} needs ${stock.requirement ?? 'an unstated number of'} shares; you hold ${(owned[stock.id] ?? 0).toLocaleString()}`];
+  });
+  return lines;
 }

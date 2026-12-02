@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
-  Alert, Checkbox, FormControlLabel, MenuItem, Stack, Table, TableBody, TableCell, TableHead,
+  Alert, Button, Checkbox, FormControlLabel, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead,
   TableRow, TextField, Typography,
 } from '@mui/material';
+import { getTravelDiagnostics } from '../api/travelSetup.js';
 import { readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES } from '../data/flights.js';
@@ -23,18 +24,20 @@ function duration(minutes) {
  * Plan flights from the cash and time you have: which countries, in which order, and what to buy.
  * `plane` is the plane actually used (the detected one when the setting is Auto); `planeSetting` is what the player chose.
  */
-export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, onSelectItem, cash, onCash }) {
+export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash }) {
   const pageMoney = useMemo(() => readPageMoney(), []);
   const [hours, setHours] = useState(() => String(getSetting('plan_hours')));
   const [restock, setRestock] = useState(() => getSetting('plan_restock'));
   const [tickets, setTickets] = useState(() => getSetting('plan_tickets'));
 
+  const [diagnostics, setDiagnostics] = useState(null);
+  const effective = capacity + (useBonus ? bonus : 0); // what the plan is built for
   const cashN = Math.max(0, Number(String(cash).replace(/[^\d.]/g, '')) || 0);
   const minutes = Math.max(0, Math.round((Number(hours) || 0) * 60));
 
   const plan = useMemo(
-    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity, money: cashN, minutes, plane, restock, tickets }) : null),
-    [countries, prices, capacity, cashN, minutes, plane, restock, tickets],
+    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets }) : null),
+    [countries, prices, effective, cashN, minutes, plane, restock, tickets],
   );
   const rows = useMemo(() => (plan ? groupTrips(plan.trips) : []), [plan]);
 
@@ -61,8 +64,18 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
           <MenuItem value="auto">{autoLabel}</MenuItem>
           {Object.entries(PLANES).map(([key, p]) => <MenuItem key={key} value={key}>{p.label}</MenuItem>)}
         </TextField>
-        <TextField size="small" type="number" label="Carry" value={capacity} sx={{ width: 110 }}
-          onChange={(e) => onCapacity(Math.max(1, Math.floor(Number(e.target.value)) || 1))} helperText="Items per trip" />
+        <TextField size="small" type="number" label="Carry now" value={capacity} sx={{ width: 110 }}
+          onChange={(e) => onCapacity(Math.max(1, Math.floor(Number(e.target.value)) || 1))}
+          helperText={{ page: 'From the travel page', you: 'Set by you', assumed: 'Assumed: set yours' }[capacitySource]}
+          error={capacitySource === 'assumed'} />
+      </Stack>
+      <Stack direction="row" spacing={1} alignItems="flex-start">
+        <TextField size="small" type="number" label="Extra later" value={bonus || ''} sx={{ width: 110 }}
+          onChange={(e) => onBonus(Math.max(0, Math.floor(Number(e.target.value)) || 0))} helperText="e.g. +9 faction perk" />
+        <FormControlLabel
+          control={<Checkbox size="small" checked={useBonus} disabled={!bonus} onChange={(e) => onUseBonus(e.target.checked)} />}
+          label={`Plan with it${bonus && useBonus ? ` (${effective} items)` : ''}`} sx={{ mt: 0.25 }}
+        />
       </Stack>
       {detected && (
         <Typography variant="caption" color="text.secondary">
@@ -74,6 +87,19 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
         <Typography variant="caption" color="warning.main">
           Could not read all of your account ({setup.problems[0]}). Pick your plane by hand if Auto is wrong.
         </Typography>
+      )}
+      <Button size="small" onClick={async () => {
+        setDiagnostics(['Checking…']);
+        try { setDiagnostics(await getTravelDiagnostics(getSetting('api_key'))); } catch (err) { setDiagnostics([err.message]); }
+      }}>Check my travel data</Button>
+      {diagnostics && (
+        <Paper variant="outlined" sx={{ p: 1 }}>
+          <Typography variant="caption" color="text.secondary" display="block">What Torn tells this script about your travel setup (no key shown):</Typography>
+          {diagnostics.map((line, i) => <Typography key={i} variant="caption" display="block" sx={{ wordBreak: 'break-word' }}>{line}</Typography>)}
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+            Wrong or missing? Pick your plane by hand above, and send these lines so the detection can be fixed.
+          </Typography>
+        </Paper>
       )}
       <Stack direction="row" useFlexGap flexWrap="wrap">
         <FormControlLabel

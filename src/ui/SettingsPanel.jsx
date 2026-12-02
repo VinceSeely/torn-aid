@@ -7,7 +7,7 @@ import { panelSx } from './layout.js';
 const FIELDS = [
   { name: 'api_key', label: 'Torn API key (Public access)', type: 'password', help: 'Stored only in this browser. Sent only to api.torn.com.' },
   { name: 'ff_key', label: 'FFScouter key (optional)', type: 'password', help: 'For fair fight estimates and target search. Sent only to ffscouter.com, in the URL, the only way it accepts keys.' },
-  { name: 'capacity', label: 'Items you can carry', type: 'number', help: 'Used by the Flights panel.' },
+  { name: 'capacity', label: 'Items you can carry', type: 'number', help: 'Used by the Flights panel. The travel page overrides it while you are abroad.' },
   { name: 'enemy_faction', label: 'Faction to target outside a war', type: 'text', help: 'During a ranked war the war enemy is used instead.' },
   { name: 'chain_alert_at', label: 'Chain alert at (seconds left)', type: 'number', help: 'Alerts when your chain timer falls this low. 0 turns chain alerts off.' },
   { name: 'chain_min_hits', label: 'Only alert for chains of at least (hits)', type: 'number', help: 'Short chains are ignored.' },
@@ -22,7 +22,7 @@ export default function SettingsPanel({ onSaved, onResetPosition }) {
     for (const f of FIELDS) {
       const raw = values[f.name].trim();
       if (f.name === 'api_key') saveApiKey(raw);
-      else if (f.name === 'capacity') setSetting(f.name, Math.max(1, Math.floor(Number(raw)) || 35));
+      else if (f.name === 'capacity') { setSetting(f.name, Math.max(1, Math.floor(Number(raw)) || 5)); setSetting('capacity_set', true); }
       else if (f.name === 'chain_alert_at' || f.name === 'chain_min_hits' || f.name === 'wait_limit_min') setSetting(f.name, Math.max(0, Math.floor(Number(raw)) || 0));
       else if (f.name.endsWith('faction')) setSetting(f.name, raw.replace(/\D/g, ''));
       else setSetting(f.name, raw);

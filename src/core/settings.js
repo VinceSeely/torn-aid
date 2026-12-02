@@ -5,7 +5,10 @@ import { getStored, setStored } from './gm.js';
 const DEFAULTS = {
   api_key: '', // Torn API key (Public access is enough)
   ff_key: '', // FFScouter key, optional; without it there are no fair fight estimates
-  capacity: 35, // items carried per flight
+  capacity: 5, // items carried per flight: 5 is only an assumption until the travel page, or you, say otherwise
+  capacity_set: false, // true once you have entered it yourself
+  capacity_bonus: 0, // extra items you expect to get later, such as a faction perk
+  capacity_use_bonus: false, // plan with that extra now
   my_faction: '', // optional: only needed if Torn refuses /user/faction for the key
   enemy_faction: '', // used when no ranked war is on
   chain_alert_at: 60, // seconds left that trigger the chain alert; 0 turns it off

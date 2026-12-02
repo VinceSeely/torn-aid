@@ -33,3 +33,19 @@ test('the best plane is the fastest one that needs nothing bought', () => {
   assert.deepEqual([unknown.privateJet, unknown.airstrip, unknown.best], [null, null, 'standard']);
   assert.match(travelSetup({ shares: { 9: 40 }, jetStock: jet, airstrip: false }).jetNote, /40 of 100 shares/);
 });
+
+import { readProperties, travelPerkLines } from '../src/api/travelSetup.js';
+
+test('an airstrip is recognised under its other names and in object-shaped upgrades', () => {
+  const asObjects = { properties: { 1: { property: 'Private Island', modifications: [{ name: 'Landing Strip' }, { name: 'Sauna' }] } } };
+  assert.equal(hasAirstrip(asObjects), true);
+  assert.equal(hasAirstrip({ properties: [{ property: 'Private Island', modifications: ['Airstrip'] }] }), true); // a list, not an object
+  assert.equal(hasAirstrip({ properties: { 1: { property: { name: 'Private Island' }, upgrades: ['Runway'] } } }), true);
+  assert.equal(readProperties({ properties: { 1: { property: 'Mansion', modifications: ['Pool'] } } })[0].mods[0], 'Pool');
+});
+
+test('perk lines that mention travel or carrying are listed with their source, the rest are ignored', () => {
+  const perks = { faction_perks: ['+ 9 travel items', '+ 5% gym gains'], property_perks: ['Airstrip: faster flights'], job_perks: [], education_perks: 'oops' };
+  assert.deepEqual(travelPerkLines(perks), ['faction: + 9 travel items', 'property: Airstrip: faster flights']);
+  assert.deepEqual(travelPerkLines({}), []);
+});
