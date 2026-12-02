@@ -8,6 +8,49 @@ Flight planner works end to end against stubbed APIs: the built userscript has b
 
 Market prices come from the Torn API (`torn?selections=items`, field `market_value`) using the player's own key. Carrying capacity is a setting the player enters (default 35).
 
+## Using it
+
+### Install
+
+1. Install a userscript manager in your browser, such as Tampermonkey.
+2. Get `torn-aid.user.js`, either way:
+   - Download the `torn-aid-userscript` artifact from the latest successful run on the repo's GitHub Actions page and unzip it.
+   - Or build it yourself with `npm ci && npm run build`. The file is `dist/torn-aid.user.js`.
+3. Open the file in your userscript manager (in Tampermonkey: Dashboard, Utilities, import from file, or create a new script and paste it in) and install it.
+4. The first time it makes a request, Tampermonkey asks to allow connections to `yata.yt` and `api.torn.com`. Allow both, or the panel can't load data.
+
+### First run
+
+1. Open any page on `https://www.torn.com/`. A dark "Flight inventory" panel appears in the bottom-right corner.
+2. The Settings section opens by itself when no key is saved. Enter:
+   - **Torn API key**: your own key. Public access is enough. Create one in Torn under Settings, API Keys.
+   - **Items you can carry**: how many items you can bring back on one trip. The default is 35, which is a placeholder, so set your real number.
+3. Click Save. The panel loads straight away.
+
+### Reading the panel
+
+- Pick a country tab. The chip shows how old YATA's stock data for that country is.
+- Each row is an item you could buy abroad. Columns:
+  - **Units**: the smaller of the quantity in stock and your capacity.
+  - **Cost**: the price abroad, per item.
+  - **Market**: Torn's market value, per item.
+  - **Est. profit**: units × (market − cost). Rows are sorted by this, highest first.
+- Items with no market value are left out.
+- **Refresh** reloads the data. Stock is cached for 5 minutes and prices for 30 minutes, and YATA itself updates about hourly, so refreshing sooner changes little.
+- **Settings** reopens the key and capacity fields.
+
+### What the messages mean
+
+- *YATA is unavailable. Showing cached data.* YATA couldn't be reached, so you're seeing the last saved copy. Check the chip for its age.
+- *Add your Torn API key to load market prices.* No key is saved, so there are no profit numbers yet.
+- *Using cached prices: ...* The Torn API call failed (for example a wrong key or a rate limit) and the last saved prices are shown.
+- *None of the items here have a market value.* Torn has no market value for anything in that country's stock.
+
+### Notes
+
+- The profit figure is an estimate. It uses Torn's average market value, not the cheapest current listing, and ignores travel costs and any selling fees.
+- Your API key stays in the userscript manager's storage in your browser and is sent only to `api.torn.com`.
+
 ## Layout
 
 - `src/core/gm.js`: shared GM helpers. Prefixed storage, `getJson` over `GM_xmlhttpRequest`, and a TTL cache with stale fallback. New features should build on these, not copy them.
