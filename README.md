@@ -92,8 +92,6 @@ The Torn API key is stored only in the browser's userscript storage and is sent 
 
 ## Licensing
 
-The war helpers take their feature set from Hypercube (Tesseract [53940], itself built on War Tab 2.1 by TribeLoop) and the Wartorn Companion. Hypercube is MIT-licensed per its author's statement to this project, and Wartorn Companion declares `@license MIT`. The war targets code so far is written from scratch. If code is copied from either one later, keep its copyright notice with it. The key-sharing "pool" in Hypercube is deliberately not carried over: keys are the player's own and go only to `api.torn.com`.
-
 YATA's source is GPL-3. This project calls YATA's public API and doesn't copy its code.
 
 ## Development
