@@ -146,7 +146,21 @@ export default function FlightPanel({ onKeySaved }) {
     setIgnored(next);
     setSetting('ignored_items', next);
   }
-  const ignore = (id, name) => saveIgnored(ignoreItem(ignored, id, name));
+  // Right after excluding something, offer to take it straight back (the notice goes after a few seconds).
+  const [justIgnored, setJustIgnored] = useState(null);
+  useEffect(() => {
+    if (!justIgnored) return undefined;
+    const timer = setTimeout(() => setJustIgnored(null), 10000);
+    return () => clearTimeout(timer);
+  }, [justIgnored]);
+  const ignore = (id, name) => {
+    saveIgnored(ignoreItem(ignored, id, name));
+    setJustIgnored({ id, name: name ?? `Item ${id}` });
+  };
+  const restore = (id) => {
+    saveIgnored(restoreItem(ignored, id));
+    if (justIgnored && String(justIgnored.id) === String(id)) setJustIgnored(null);
+  };
 
   function chooseCategories(next) {
     setCategories(next);
@@ -182,6 +196,11 @@ export default function FlightPanel({ onKeySaved }) {
       )}
       {error && !data && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
       {priceError && <Alert severity="info" sx={{ mb: 1 }}>{priceError}</Alert>}
+      {justIgnored && (
+        <Alert severity="info" sx={{ mb: 1 }} action={<Button color="inherit" size="small" onClick={() => restore(justIgnored.id)}>Undo</Button>}>
+          {justIgnored.name} excluded.
+        </Alert>
+      )}
 
       {selected != null ? (
         <ItemDetail itemId={selected} countries={data?.countries} prices={marketPrices} types={itemTypes} meds={meds} history={history}
@@ -194,7 +213,7 @@ export default function FlightPanel({ onKeySaved }) {
       </ToggleButtonGroup>
 
       <CategoryFilter selected={categories} onChange={chooseCategories} disabled={Object.keys(itemTypes).length === 0} />
-      <IgnoredList ignored={ignored} onRestore={(id) => saveIgnored(restoreItem(ignored, id))} onRestoreAll={() => saveIgnored({})} />
+      <IgnoredList ignored={ignored} onRestore={restore} onRestoreAll={() => { saveIgnored({}); setJustIgnored(null); }} />
       {Object.keys(itemTypes).length === 0 && prices === null && (
         <Typography variant="caption" color="text.secondary" display="block" mb={1}>
           Item types arrive with market prices, so the filter needs your Torn API key.

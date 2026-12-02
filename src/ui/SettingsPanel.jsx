@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Button, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { saveApiKey } from '../api/torn.js';
 import { defaultOf, getSetting, setSetting } from '../core/settings.js';
+import { restoreItem } from '../planner/ignore.js';
+import IgnoredList from './IgnoredList.jsx';
 import { panelSx } from './layout.js';
 
 const FIELDS = [
@@ -17,6 +19,8 @@ const FIELDS = [
 
 export default function SettingsPanel({ onSaved, onResetPosition }) {
   const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((f) => [f.name, String(getSetting(f.name) ?? '')])));
+  const [excluded, setExcluded] = useState(() => getSetting('ignored_items'));
+  const saveExcluded = (next) => { setExcluded(next); setSetting('ignored_items', next); };
   const [carryReset, setCarryReset] = useState(false); // the carry is being put back to "not set by me"
 
   // A field can be put back when it differs from its default (the carry also when it was typed in, even if it is 5).
@@ -67,6 +71,8 @@ export default function SettingsPanel({ onSaved, onResetPosition }) {
             } : undefined}
           />
         ))}
+        <Typography variant="subtitle2">Items excluded from flights</Typography>
+        <IgnoredList ignored={excluded} defaultOpen showEmpty onRestore={(id) => saveExcluded(restoreItem(excluded, id))} onRestoreAll={() => saveExcluded({})} />
         <Button variant="contained" onClick={save}>Save</Button>
         <Button size="small" onClick={onResetPosition}>Reset widget position</Button>
       </Stack>
