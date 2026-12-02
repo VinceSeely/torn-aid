@@ -10,10 +10,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
+      # The gist builds are published to. The id is not a secret; the token that writes to it is.
+      GIST_ID: 8c0f3771097de8fdcddf22208ca6bcb9
       # Every run gets a higher version, so Tampermonkey sees each push to main as an update.
       TORN_AID_VERSION: 0.1.${{ github.run_number }}
-      # Only set when the GIST_ID repository variable exists; adds @downloadURL and @updateURL to the script.
-      TORN_AID_GIST_BASE: ${{ vars.GIST_ID && format('https://gist.githubusercontent.com/{0}/{1}/raw', github.repository_owner, vars.GIST_ID) || '' }}
+      # Adds @downloadURL and @updateURL to the script, pointing at the gist.
+      TORN_AID_GIST_BASE: https://gist.githubusercontent.com/VinceSeely/8c0f3771097de8fdcddf22208ca6bcb9/raw
     steps:
       - uses: actions/checkout@v4
 
@@ -41,15 +43,14 @@ jobs:
             dist/torn-aid.user.js
             dist/torn-aid.meta.js
 
-      # Publishes the built script to the gist. Skipped on pull requests and until GIST_ID and GIST_TOKEN are set.
+      # Publishes the built script to the gist. Skipped on pull requests and until the GIST_TOKEN secret is set.
       - name: Publish to gist
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
-          GIST_ID: ${{ vars.GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
         run: |
-          if [ -z "$GIST_ID" ] || [ -z "$GIST_TOKEN" ]; then
-            echo "GIST_ID or GIST_TOKEN not set; skipping gist publish."
+          if [ -z "$GIST_TOKEN" ]; then
+            echo "GIST_TOKEN secret not set; skipping gist publish."
             exit 0
           fi
           git clone --quiet "https://${{ github.repository_owner }}:${GIST_TOKEN}@gist.github.com/${GIST_ID}.git" gist
