@@ -22,14 +22,16 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 
 ### First run
 
-1. Open any page on `https://www.torn.com/`. A dark panel appears in the bottom-right corner, with buttons underneath: **Flights**, **War**, **Chain** and **Settings**. Click the active button again to hide the panel.
-2. Open **Settings** and enter:
+1. Open any page on `https://www.torn.com/`. A dark panel appears in the bottom-left corner, with buttons underneath: **Flights**, **War**, **Chain** and **Settings**. Click the active button again to hide the panel.
+   - The **▾** button at the left of the buttons collapses the whole widget to a small **Torn Aid** tab. Click the tab to open it again. While collapsed it still polls and raises alerts, and the tab shows the chain count and timer while a chain is running. Your choice is remembered.
+2. The first time, Flights, War and Chain each show a **Torn API key** box. Paste your key and click Save. A notice at the top-left tells you at once whether the key works and which faction it found. A key that fails the faction check is still saved, because Flights needs only a Public key.
+3. For everything else, open **Settings** and enter:
    - **Torn API key**: your own key. Public access is enough. Create one in Torn under Settings, API Keys.
    - **FFScouter key** (optional): from ffscouter.com. Without it there are no fair fight estimates and no target search.
    - **Items you can carry**: how many items you can bring back on one trip. The default is 35, which is a placeholder, so set your real number.
    - **Faction to target outside a war** (optional): a faction ID. During a ranked war the war enemy is used instead.
    - **Your faction ID** (optional): only needed if Torn will not tell us your faction from your key.
-3. Click Save. The War panel opens and loads.
+4. Click Save. The War panel opens and loads. Changing the key clears the cached faction lookup, so the new key's faction is used straight away.
 
 ### Reading the panel
 
@@ -48,7 +50,7 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 - **Who is targeted:** while your faction is in a ranked war (or one is about to start), the list is the war enemy's members, found automatically from your key. Otherwise it uses the faction ID from Settings. During a war the war enemy always wins over the saved faction.
 - **Order:** members you can hit now come first (Okay), then hospital or jail by soonest release with a live countdown, then travelling, then abroad. **Attack** opens Torn's attack page for members who are Okay. It refreshes every 30 seconds, and the countdowns tick every second without a new request.
 - **FF column:** FFScouter's fair fight against you (green up to 2, amber up to 3.5, red above). Hover it for the estimated stats. Estimates are cached for an hour.
-- **Out-of-hospital alerts:** click the bell on a member in hospital or jail, or **Alert all**. When they leave, a green notice appears at the top right with a short beep and vibration where the browser allows it. Alerts keep working while the panel is hidden, as long as the Torn tab is open. Each alert fires once. The bell list is saved across page loads.
+- **Out-of-hospital alerts:** click the bell on a member in hospital or jail, or **Alert all**. When they leave, a green notice appears at the top left with a short beep and vibration where the browser allows it. Alerts keep working while the panel is hidden, as long as the Torn tab is open. Each alert fires once. The bell list is saved across page loads.
 
 ### War bar
 

@@ -1,6 +1,7 @@
 // Torn API client. Uses only the player's own API key, stored locally in GM storage
 // and sent only to api.torn.com. Never pool or forward keys: that breaks Torn's API rules.
-import { cached, getJson } from '../core/gm.js';
+import { cached, getJson, setStored } from '../core/gm.js';
+import { setSetting } from '../core/settings.js';
 
 export const TORN_ITEMS_URL = 'https://api.torn.com/torn/?selections=items&comment=TornAid';
 const PRICES_CACHE_KEY = 'market_prices_v1';
@@ -87,4 +88,10 @@ export function getChain(factionId, apiKey) {
     const payload = await tornV2Get(`/faction/${factionId}`, apiKey, { selections: 'chain' });
     return { chain: payload.chain ?? null };
   });
+}
+
+/** Saves the player's Torn key. Clears what was looked up with the old one (the faction is cached for a day). */
+export function saveApiKey(key) {
+  setSetting('api_key', key.trim());
+  setStored('my_faction_v1', null);
 }

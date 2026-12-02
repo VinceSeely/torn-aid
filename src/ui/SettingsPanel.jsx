@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Paper, Stack, TextField, Typography } from '@mui/material';
+import { saveApiKey } from '../api/torn.js';
 import { getSetting, setSetting } from '../core/settings.js';
 
 const FIELDS = [
@@ -18,7 +19,8 @@ export default function SettingsPanel({ onSaved }) {
   function save() {
     for (const f of FIELDS) {
       const raw = values[f.name].trim();
-      if (f.name === 'capacity') setSetting(f.name, Math.max(1, Math.floor(Number(raw)) || 35));
+      if (f.name === 'api_key') saveApiKey(raw);
+      else if (f.name === 'capacity') setSetting(f.name, Math.max(1, Math.floor(Number(raw)) || 35));
       else if (f.name === 'chain_alert_at' || f.name === 'chain_min_hits') setSetting(f.name, Math.max(0, Math.floor(Number(raw)) || 0));
       else if (f.name.endsWith('faction')) setSetting(f.name, raw.replace(/\D/g, ''));
       else setSetting(f.name, raw);

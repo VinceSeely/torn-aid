@@ -18,6 +18,7 @@ import {
 import { getForeignStock } from '../api/yata.js';
 import { getMarketPrices } from '../api/torn.js';
 import { getSetting } from '../core/settings.js';
+import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import { COUNTRIES } from '../data/countries.js';
 import { rankStock } from '../planner/rank.js';
 
@@ -31,7 +32,7 @@ function formatAge(unixSeconds) {
   return minutes < 1 ? 'just now' : `${minutes} min ago`;
 }
 
-export default function FlightPanel() {
+export default function FlightPanel({ onKeySaved }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [prices, setPrices] = useState(null);
@@ -79,7 +80,7 @@ export default function FlightPanel() {
         </Button>
       </Stack>
 
-      {!apiKey && <Alert severity="info" sx={{ mb: 1 }}>Add your Torn API key in Settings to load market prices.</Alert>}
+      {!apiKey && <ApiKeyPrompt onSaved={onKeySaved} />}
 
       {data?.stale && (
         <Alert severity="warning" sx={{ mb: 1 }}>

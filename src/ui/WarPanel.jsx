@@ -1,4 +1,6 @@
 import { Alert, Button, Chip, CircularProgress, IconButton, Link, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
+import { getSetting } from '../core/settings.js';
+import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import { ffColor } from '../war/ff.js';
 import { attackUrl, formatCountdown } from '../war/targets.js';
 
@@ -8,7 +10,7 @@ function Status({ row }) {
   return <Chip size="small" variant="outlined" label={row.state === 'Traveling' || row.state === 'Abroad' ? row.description || row.state : row.state} />;
 }
 
-export default function WarPanel({ war }) {
+export default function WarPanel({ war, onKeySaved }) {
   const { enemy, rows, loading, error, ffError, stale, watched, toggleWatch, watchAllHeld, refresh } = war;
   const ready = rows.filter((r) => r.attackable).length;
   const held = rows.some((r) => r.secondsLeft != null);
@@ -23,7 +25,8 @@ export default function WarPanel({ war }) {
         </Stack>
       </Stack>
 
-      {!enemy && !error && (
+      {!getSetting('api_key') && <ApiKeyPrompt onSaved={onKeySaved} />}
+      {getSetting('api_key') && !enemy && !error && (
         <Alert severity="info" sx={{ mb: 1 }}>
           No ranked war found. Add your Torn API key and a faction to target in Settings.
         </Alert>

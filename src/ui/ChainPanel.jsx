@@ -4,13 +4,14 @@ import { getTargets } from '../api/ffscouter.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { ffColor, rankForChain } from '../war/ff.js';
 import { attackUrl } from '../war/targets.js';
+import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import ChainTimer from './ChainTimer.jsx';
 
 /**
  * Chain targets. During a ranked war these are the war enemy's members who can be hit right now, best first,
  * so the chain and the war push the same way. With no war, FFScouter's target search is used instead.
  */
-export default function ChainPanel({ war, chain }) {
+export default function ChainPanel({ war, chain, onKeySaved }) {
   const atWar = war.enemy?.source === 'war';
   const ffKey = getSetting('ff_key');
   const [range, setRange] = useState({ min: String(getSetting('min_ff')), max: String(getSetting('max_ff')) });
@@ -38,6 +39,7 @@ export default function ChainPanel({ war, chain }) {
   return (
     <Paper elevation={3} sx={{ p: 2, width: 480, maxHeight: '80vh', overflow: 'auto' }}>
       <Typography variant="h6" mb={1}>Chain targets</Typography>
+      {!getSetting('api_key') && <ApiKeyPrompt onSaved={onKeySaved} />}
       {chain.phase !== 'none' && <Stack mb={1}><ChainTimer chain={chain} large /></Stack>}
       {chain.error && chain.phase === 'none' && <Alert severity="warning" sx={{ mb: 1 }}>Chain timer: {chain.error}</Alert>}
 

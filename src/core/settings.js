@@ -13,6 +13,7 @@ const DEFAULTS = {
   min_ff: 2, // chain target search range outside a war
   max_ff: 3,
   view: 'flights',
+  collapsed: false, // whole widget folded down to a small tab
   watched: [], // member ids with an "out of hospital" alert set
 };
 
