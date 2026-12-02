@@ -1,28 +1,41 @@
 import { useState } from 'react';
-import { Button, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Button, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { saveApiKey } from '../api/torn.js';
-import { getSetting, setSetting } from '../core/settings.js';
+import { defaultOf, getSetting, setSetting } from '../core/settings.js';
 import { panelSx } from './layout.js';
 
 const FIELDS = [
   { name: 'api_key', label: 'Torn API key (Public access)', type: 'password', help: 'Stored only in this browser. Sent only to api.torn.com.' },
   { name: 'ff_key', label: 'FFScouter key (optional)', type: 'password', help: 'For fair fight estimates and target search. Sent only to ffscouter.com, in the URL, the only way it accepts keys.' },
-  { name: 'capacity', label: 'Items you can carry', type: 'number', help: 'Used by the Flights panel. The travel page overrides it while you are abroad.' },
-  { name: 'enemy_faction', label: 'Faction to target outside a war', type: 'text', help: 'During a ranked war the war enemy is used instead.' },
-  { name: 'chain_alert_at', label: 'Chain alert at (seconds left)', type: 'number', help: 'Alerts when your chain timer falls this low. 0 turns chain alerts off.' },
-  { name: 'chain_min_hits', label: 'Only alert for chains of at least (hits)', type: 'number', help: 'Short chains are ignored.' },
-  { name: 'wait_limit_min', label: 'Bring medical supplies if waiting abroad over (minutes)', type: 'number', help: 'Used by the item view. Time in the air does not count.' },
-  { name: 'my_faction', label: 'Your faction ID (optional)', type: 'text', help: 'Only needed if Torn will not tell us your faction from the key.' },
+  { name: 'capacity', resettable: true, label: 'Items you can carry', type: 'number', help: 'Used by the Flights panel. The travel page overrides it while you are abroad.' },
+  { name: 'enemy_faction', resettable: true, label: 'Faction to target outside a war', type: 'text', help: 'During a ranked war the war enemy is used instead.' },
+  { name: 'chain_alert_at', resettable: true, label: 'Chain alert at (seconds left)', type: 'number', help: 'Alerts when your chain timer falls this low. 0 turns chain alerts off.' },
+  { name: 'chain_min_hits', resettable: true, label: 'Only alert for chains of at least (hits)', type: 'number', help: 'Short chains are ignored.' },
+  { name: 'wait_limit_min', resettable: true, label: 'Bring medical supplies if waiting abroad over (minutes)', type: 'number', help: 'Used by the item view. Time in the air does not count.' },
+  { name: 'my_faction', resettable: true, label: 'Your faction ID (optional)', type: 'text', help: 'Only needed if Torn will not tell us your faction from the key.' },
 ];
 
 export default function SettingsPanel({ onSaved, onResetPosition }) {
   const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((f) => [f.name, String(getSetting(f.name) ?? '')])));
+  const [carryReset, setCarryReset] = useState(false); // the carry is being put back to "not set by me"
+
+  // A field can be put back when it differs from its default (the carry also when it was typed in, even if it is 5).
+  const canReset = (f) => f.resettable && (values[f.name] !== String(defaultOf(f.name) ?? '') || (f.name === 'capacity' && getSetting('capacity_set') && !carryReset));
+  function reset(f) {
+    setValues((v) => ({ ...v, [f.name]: String(defaultOf(f.name) ?? '') }));
+    if (f.name === 'capacity') setCarryReset(true);
+  }
 
   function save() {
     for (const f of FIELDS) {
       const raw = values[f.name].trim();
       if (f.name === 'api_key') saveApiKey(raw);
-      else if (f.name === 'capacity') { setSetting(f.name, Math.max(1, Math.floor(Number(raw)) || 5)); setSetting('capacity_set', true); }
+      else if (f.name === 'capacity') {
+        const next = Math.max(1, Math.floor(Number(raw)) || 5);
+        // Only a number the player changed counts as theirs; saving other settings must not mark the carry as set.
+        if (carryReset) { setSetting(f.name, next); setSetting('capacity_set', false); }
+        else if (next !== Number(getSetting('capacity'))) { setSetting(f.name, next); setSetting('capacity_set', true); }
+      }
       else if (f.name === 'chain_alert_at' || f.name === 'chain_min_hits' || f.name === 'wait_limit_min') setSetting(f.name, Math.max(0, Math.floor(Number(raw)) || 0));
       else if (f.name.endsWith('faction')) setSetting(f.name, raw.replace(/\D/g, ''));
       else setSetting(f.name, raw);
@@ -42,7 +55,16 @@ export default function SettingsPanel({ onSaved, onResetPosition }) {
             label={f.label}
             helperText={f.help}
             value={values[f.name]}
-            onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+            onChange={(e) => { setValues((v) => ({ ...v, [f.name]: e.target.value })); if (f.name === 'capacity') setCarryReset(false); }}
+            InputProps={canReset(f) ? {
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton size="small" edge="end" onClick={() => reset(f)} title={`Reset to ${defaultOf(f.name) === '' ? 'empty' : f.name === 'capacity' ? 'the page value, or the assumed 5' : defaultOf(f.name)}`} aria-label={`Reset ${f.label}`}>
+                    ↺
+                  </IconButton>
+                </InputAdornment>
+              ),
+            } : undefined}
           />
         ))}
         <Button variant="contained" onClick={save}>Save</Button>

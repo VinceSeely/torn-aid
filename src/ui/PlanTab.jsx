@@ -8,6 +8,7 @@ import { readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES } from '../data/flights.js';
 import { groupTrips, planRoute } from '../planner/plan.js';
+import { DEFAULT_HOURS, planOverrides } from '../planner/overrides.js';
 import ItemImage from './ItemImage.jsx';
 import { tableSx } from './layout.js';
 
@@ -24,7 +25,7 @@ function duration(minutes) {
  * Plan flights from the cash and time you have: which countries, in which order, and what to buy.
  * `plane` is the plane actually used (the detected one when the setting is Auto); `planeSetting` is what the player chose.
  */
-export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash }) {
+export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash, pageCapacity, onResetCapacity }) {
   const pageMoney = useMemo(() => readPageMoney(), []);
   const [hours, setHours] = useState(() => String(getSetting('plan_hours')));
   const [restock, setRestock] = useState(() => getSetting('plan_restock'));
@@ -46,6 +47,17 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
     setter(value);
     setSetting(name, value);
   }
+
+  // Values typed over what the app works out itself, each with a one-click way back.
+  const overrides = planOverrides({ cash, pageMoney, hours, capacitySource, pageCapacity, bonus, useBonus, planeSetting });
+  const resetters = {
+    cash: () => onCash(String(pageMoney ?? '')),
+    hours: () => { setHours(String(DEFAULT_HOURS)); setSetting('plan_hours', DEFAULT_HOURS); },
+    capacity: () => onResetCapacity(),
+    bonus: () => { onBonus(0); onUseBonus(false); },
+    plane: () => onPlaneSetting('auto'),
+  };
+  const resetAll = () => overrides.forEach((o) => resetters[o.key]());
 
   const detected = setup?.setup;
   const autoLabel = `Auto (${PLANES[detected?.best ?? 'standard'].label.split(' (')[0]})`;
@@ -88,6 +100,17 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
         <Typography variant="caption" color="warning.main">
           Could not read all of your account ({setup.problems[0]}). Pick your plane by hand if Auto is wrong.
         </Typography>
+      )}
+      {overrides.length > 0 && (
+        <Stack direction="row" useFlexGap flexWrap="wrap" spacing={0.75} alignItems="center">
+          <Typography variant="caption" color="text.secondary">You changed:</Typography>
+          {overrides.map((o) => (
+            <Button key={o.key} size="small" variant="outlined" onClick={resetters[o.key]} title="Put this back" sx={{ textTransform: 'none' }}>
+              ↺ {o.label}
+            </Button>
+          ))}
+          {overrides.length > 1 && <Button size="small" onClick={resetAll}>Reset all</Button>}
+        </Stack>
       )}
       <Button size="small" onClick={async () => {
         setDiagnostics(['Checking…']);

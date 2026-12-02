@@ -29,5 +29,7 @@ const DEFAULTS = {
   watched: [], // member ids with an "out of hospital" alert set
 };
 
+/** The value a setting has until the player changes it. */
+export const defaultOf = (name) => DEFAULTS[name];
 export const getSetting = (name) => getStored(name, DEFAULTS[name]);
 export const setSetting = (name, value) => setStored(name, value);

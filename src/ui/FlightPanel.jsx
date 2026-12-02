@@ -25,6 +25,7 @@ import { readPageCapacity, readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { analyseItem } from '../stock/history.js';
 import { stockStatus } from '../stock/status.js';
+import { ASSUMED_CAPACITY } from '../planner/overrides.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import CategoryFilter from './CategoryFilter.jsx';
 import IgnoredList from './IgnoredList.jsx';
@@ -61,7 +62,7 @@ export default function FlightPanel({ onKeySaved }) {
   // The travel page states the real capacity (while abroad), so it wins over the saved one.
   const pageCapacity = useMemo(() => readPageCapacity(), []);
   const [capacity, setCapacity] = useState(() => pageCapacity ?? Number(getSetting('capacity')));
-  const [capacityYours, setCapacityYours] = useState(() => getSetting('capacity_set'));
+  const [capacityYours, setCapacityYours] = useState(() => !pageCapacity && getSetting('capacity_set')); // the page, when it shows a value, wins on load
   const [bonus, setBonus] = useState(() => Number(getSetting('capacity_bonus')));
   const [useBonus, setUseBonus] = useState(() => getSetting('capacity_use_bonus'));
   const [cash, setCash] = useState(() => String(readPageMoney() ?? ''));
@@ -90,7 +91,10 @@ export default function FlightPanel({ onKeySaved }) {
     load();
     syncSharedHistory().then((changed) => changed && setHistoryTick((n) => n + 1));
     const fromPage = readPageCapacity();
-    if (fromPage) setSetting('capacity', fromPage);
+    if (fromPage) {
+      setSetting('capacity', fromPage);
+      setSetting('capacity_set', false); // this value came from the page, not from the player
+    }
     if (apiKey) {
       getTravelSetup(apiKey).then(setTravel).catch((err) => setTravel({ setup: null, problems: [err.message] }));
     }
@@ -110,6 +114,14 @@ export default function FlightPanel({ onKeySaved }) {
     setSetting('capacity', value);
     setSetting('capacity_set', true);
   }
+  // Back to what the app works out by itself: the travel page's number if it shows one, otherwise the assumed 5.
+  function resetCapacity() {
+    const back = pageCapacity ?? ASSUMED_CAPACITY;
+    setCapacity(back);
+    setCapacityYours(false);
+    setSetting('capacity', back);
+    setSetting('capacity_set', false);
+  }
   function chooseBonus(value) {
     setBonus(value);
     setSetting('capacity_bonus', value);
@@ -120,7 +132,7 @@ export default function FlightPanel({ onKeySaved }) {
   }
   // What plans use: the carry you have now, plus the extra you expect when you tick it.
   const planCapacity = capacity + (useBonus ? bonus : 0);
-  const capacitySource = pageCapacity ? 'page' : capacityYours ? 'you' : 'assumed';
+  const capacitySource = capacityYours ? 'you' : pageCapacity ? 'page' : 'assumed';
 
   const marketPrices = prices?.prices ?? NO_PRICES;
   const nowS = Math.floor(Date.now() / 1000);
@@ -187,7 +199,7 @@ export default function FlightPanel({ onKeySaved }) {
 
       {mode === 'plan' && (
         <PlanTab countries={planCountries} prices={marketPrices} plane={plane} planeSetting={planeSetting} onPlaneSetting={choosePlane}
-          setup={travel} capacity={capacity} onCapacity={chooseCapacity} capacitySource={capacitySource}
+          setup={travel} capacity={capacity} onCapacity={chooseCapacity} capacitySource={capacitySource} pageCapacity={pageCapacity} onResetCapacity={resetCapacity}
           bonus={bonus} onBonus={chooseBonus} useBonus={useBonus} onUseBonus={chooseUseBonus} cash={cash} onCash={setCash} onSelectItem={setSelected} />
       )}
 

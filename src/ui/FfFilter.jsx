@@ -1,4 +1,4 @@
-import { Stack, TextField } from '@mui/material';
+import { Button, Stack, TextField } from '@mui/material';
 import { setSetting } from '../core/settings.js';
 
 const toNumber = (text) => {
@@ -22,6 +22,11 @@ export default function FfFilter({ range, onChange, children }) {
         inputProps={{ min: 0, step: 0.1 }} onChange={(e) => change('min', e.target.value)} />
       <TextField size="small" label="Max FF" type="number" value={range.max || ''} sx={{ width: 90 }}
         inputProps={{ min: 0, step: 0.1 }} onChange={(e) => change('max', e.target.value)} />
+      {(range.min || range.max) && (
+        <Button size="small" onClick={() => { setSetting('ff_min', 0); setSetting('ff_max', 0); onChange({ min: 0, max: 0 }); }} title="Remove the fair fight limits">
+          ↺ Clear
+        </Button>
+      )}
       {children}
     </Stack>
   );
