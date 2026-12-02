@@ -42,6 +42,7 @@ function fill(sorted, capacity, money) {
 }
 
 const MAX_TRIPS = 80;
+const WAIT_STEP_MIN = 15; // how finely departure delays are tried when a forecast is in use
 
 /**
  * Chooses trips one after another until the time runs out. Each time it takes the destination with the most profit
@@ -49,11 +50,14 @@ const MAX_TRIPS = 80;
  * The ticket to get there comes out of the cash first and out of the profit, so a trip must pay for its own flight
  * (the way home is taken to be free). Pass `tickets: false` to leave flight costs out.
  * With `full: true` every shelf is taken to be full enough to fill the whole carry, so the plan shows what the best
- * trips could earn rather than what today's stock allows. Unless `restock` is true, stock bought on one trip is gone for the next trip to the same country, because YATA
+ * trips could earn rather than what today's stock allows.
+ * With a `forecast` function (see stock/forecast.js) each trip is planned against the stock expected when it lands, not
+ * today's shelf: trips are back to back from `nowS`, so every trip gets a departure and a landing time, and stock bought
+ * on earlier trips is taken off what the forecast says. Unless `restock` is true, stock bought on one trip is gone for the next trip to the same country, because YATA
  * only tells us the stock now, not when it refills.
  * countries: YATA's { key: { stocks: [{ id, name, quantity, cost }] } }; prices: { itemId: marketValue }.
  */
-export function planRoute({ countries, prices, capacity, money, minutes, plane = 'standard', restock = false, tickets = true, full = false }) {
+export function planRoute({ countries, prices, capacity, money, minutes, plane = 'standard', restock = false, tickets = true, full = false, forecast = null, nowS = Math.floor(Date.now() / 1000) }) {
   const left = {}; // remaining stock: left[country][itemId] = quantity
   for (const [key, c] of Object.entries(countries ?? {})) {
     left[key] = Object.fromEntries((c.stocks ?? []).map((s) => [s.id, s.quantity]));
@@ -62,36 +66,61 @@ export function planRoute({ countries, prices, capacity, money, minutes, plane =
   const costs = {};
   for (const [key, c] of Object.entries(countries ?? {})) costs[key] = (c.stocks ?? []).map((s) => ({ id: s.id, name: s.name, cost: s.cost, quantity: s.quantity }));
 
+  const bought = {}; // stock taken on earlier trips, for use with a forecast: bought[country][itemId]
   const trips = [];
   let cash = money;
-  let timeLeft = minutes;
+  let elapsed = 0; // minutes used so far, flying and waiting
+  // With a forecast, leaving later can land after a restock, so each destination is tried at several departure delays.
+  const delays = forecast && !full ? Array.from({ length: Math.floor(minutes / WAIT_STEP_MIN) + 1 }, (_, i) => i * WAIT_STEP_MIN) : [0];
   while (trips.length < MAX_TRIPS) {
     let best = null;
     for (const key of Object.keys(COUNTRIES)) {
       const flight = roundTripMinutes(key, plane);
-      if (!flight || flight > timeLeft || !costs[key]) continue;
+      if (!flight || !costs[key]) continue;
       const ticket = tickets ? ticketCost(key, plane) ?? 0 : 0;
       if (cash <= ticket) continue;
-      const items = costs[key].map((s) => ({ ...s, quantity: full ? Infinity : restock ? s.quantity : left[key][s.id], market: prices[s.id] }));
-      const basket = bestBasket(items.filter((i) => i.market != null), { capacity, money: cash - ticket });
-      const net = basket.profit - ticket;
-      if (net <= 0) continue;
-      const perMinute = net / flight;
-      if (!best || perMinute > best.perMinute) best = { key, flight, basket, ticket, net, perMinute };
+      for (const wait of delays) {
+        if (elapsed + wait + flight > minutes) break;
+        const departAt = nowS + (elapsed + wait) * 60;
+        const landAt = departAt + (flight / 2) * 60; // the flight there is half the round trip
+        const expected = (s) => {
+          if (full) return Infinity;
+          if (forecast) return Math.max(0, Math.floor(forecast(key, s.id, landAt)) - (restock ? 0 : bought[key]?.[s.id] ?? 0));
+          return restock ? s.quantity : left[key][s.id];
+        };
+        const items = costs[key].map((s) => ({ ...s, quantity: expected(s), market: prices[s.id] }));
+        const basket = bestBasket(items.filter((i) => i.market != null), { capacity, money: cash - ticket });
+        const net = basket.profit - ticket;
+        if (net <= 0) continue;
+        const perMinute = net / (wait + flight); // waiting counts against the trip, so a long wait must be worth it
+        if (!best || perMinute > best.perMinute) best = { key, flight, wait, basket, ticket, net, perMinute, departAt, landAt, items };
+      }
     }
     if (!best) break;
     if (!restock) for (const p of best.basket.picks) left[best.key][p.id] -= p.count;
+    if (forecast) {
+      bought[best.key] ??= {};
+      for (const p of best.basket.picks) bought[best.key][p.id] = (bought[best.key][p.id] ?? 0) + p.count;
+    }
     cash += best.net;
-    timeLeft -= best.flight;
+    elapsed += best.wait + best.flight;
     trips.push({
       key: best.key,
       country: COUNTRIES[best.key],
       minutes: best.flight,
+      waitMinutes: best.wait, // time spent waiting at home before this trip left (0 without a forecast)
+      departAt: best.departAt,
+      landAt: best.landAt,
+      returnAt: best.departAt + best.flight * 60,
       ticket: best.ticket,
       spend: best.basket.spend + best.ticket,
       profit: best.net,
       units: best.basket.units,
-      picks: best.basket.picks.map((p) => ({ ...p, name: p.name ?? names[p.id] })),
+      // `expected` is how many were predicted to be on the shelf when you land (null when no forecast was used)
+      picks: best.basket.picks.map((p) => {
+        const q = best.items.find((i) => i.id === p.id)?.quantity;
+        return { ...p, name: p.name ?? names[p.id], expected: forecast && Number.isFinite(q) ? q : null };
+      }),
       moneyAfter: cash,
     });
   }
@@ -100,8 +129,8 @@ export function planRoute({ countries, prices, capacity, money, minutes, plane =
     startMoney: money,
     endMoney: cash,
     totalProfit: cash - money,
-    minutesUsed: minutes - timeLeft,
-    minutesLeft: timeLeft,
+    minutesUsed: elapsed,
+    minutesLeft: minutes - elapsed,
   };
 }
 
@@ -116,6 +145,7 @@ export function groupTrips(trips) {
       last.spend += t.spend;
       last.profit += t.profit;
       last.moneyAfter = t.moneyAfter;
+      last.returnAt = t.returnAt; // the group runs from the first departure to the last return
     } else {
       rows.push({ ...t, count: 1 });
     }

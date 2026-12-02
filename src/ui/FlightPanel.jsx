@@ -224,7 +224,7 @@ export default function FlightPanel({ onKeySaved }) {
 
       {mode === 'plan' && (
         <PlanTab countries={planCountries} prices={marketPrices} plane={plane} planeSetting={planeSetting} onPlaneSetting={choosePlane}
-          setup={travel} capacity={capacity} onCapacity={chooseCapacity} capacitySource={capacitySource} pageCapacity={pageCapacity} autoCapacity={autoCapacity} onResetCapacity={resetCapacity}
+          setup={travel} capacity={capacity} onCapacity={chooseCapacity} history={history} capacitySource={capacitySource} pageCapacity={pageCapacity} autoCapacity={autoCapacity} onResetCapacity={resetCapacity}
           bonus={bonus} onBonus={chooseBonus} useBonus={useBonus} onUseBonus={chooseUseBonus} cash={cash} onCash={chooseCash} onSelectItem={setSelected} />
       )}
 

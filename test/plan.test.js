@@ -105,3 +105,40 @@ test('assuming full shelves fills the whole carry instead of stopping at today\'
   assert.equal(full.trips[0].units, 40);
   assert.equal(full.trips[0].profit, 4000);
 });
+
+test('with a forecast each trip is planned against the stock expected when it lands, and has times', () => {
+  const only = { mex: { stocks: [{ id: 1, name: 'Plush', quantity: 100, cost: 100 }] } };
+  const NOWS = 1_700_000_000;
+  // empty at the first landing, 30 on the shelf from three hours in
+  const forecast = (key, id, atS) => (atS < NOWS + 3 * 3600 ? 0 : 30);
+  const plan = planRoute({ tickets: false, countries: only, prices: { 1: 200 }, capacity: 10, money: 1e6, minutes: 8 * 60, forecast, nowS: NOWS });
+  assert.ok(plan.trips.length >= 1);
+  // Mexico is 26 minutes each way: trips leave back to back from `now`, and nothing is bought while the forecast says empty
+  assert.ok(plan.trips[0].landAt >= NOWS + 3 * 3600 - 1);
+  assert.equal(plan.trips[0].landAt - plan.trips[0].departAt, 26 * 60);
+  assert.equal(plan.trips[0].returnAt - plan.trips[0].departAt, 52 * 60);
+  assert.equal(plan.trips[0].picks[0].expected, 30);
+  // what an earlier trip bought comes off what the forecast says for the next one
+  const bought = plan.trips.reduce((n, t) => n + t.units, 0);
+  assert.equal(bought, 30); // 30 expected, and the forecast is not topped up by our own purchases
+});
+
+test('without a forecast the plan behaves as before, with times but no expected stock', () => {
+  const only = { mex: { stocks: [{ id: 1, name: 'Plush', quantity: 100, cost: 100 }] } };
+  const plan = planRoute({ tickets: false, countries: only, prices: { 1: 200 }, capacity: 10, money: 1e6, minutes: 60, nowS: 1_700_000_000 });
+  assert.equal(plan.trips[0].departAt, 1_700_000_000);
+  assert.equal(plan.trips[0].picks[0].expected, null);
+});
+
+test('a trip that has to wait for a restock says how long, and the wait counts as time used', () => {
+  const only = { mex: { stocks: [{ id: 1, name: 'Plush', quantity: 100, cost: 100 }] } };
+  const NOWS = 1_700_000_000;
+  const forecast = (key, id, atS) => (atS < NOWS + 2 * 3600 ? 0 : 40); // nothing until two hours in
+  const plan = planRoute({ tickets: false, countries: only, prices: { 1: 200 }, capacity: 10, money: 1e6, minutes: 4 * 60, forecast, nowS: NOWS });
+  const first = plan.trips[0];
+  assert.ok(first.waitMinutes > 0);
+  assert.equal(first.departAt, NOWS + first.waitMinutes * 60);
+  assert.ok(first.landAt >= NOWS + 2 * 3600); // it lands once the stock is back
+  assert.ok(plan.minutesUsed >= first.waitMinutes + first.minutes);
+  assert.ok(plan.minutesUsed <= 4 * 60);
+});

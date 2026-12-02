@@ -71,11 +71,12 @@ const median = (xs) => {
  * What the series says about one item in one country, at `nowS`:
  *   current, peak (highest seen), lastRestockAt, restocks (how many seen), cycleS (median gap between restocks) with
  *   `cycles` gaps behind it, nextRestockAt (last restock + cycle), depletionPerHour and emptiesAt (at the pace the
- *   stock has been falling since the last restock), outSince (when it was last seen hit zero).
+ *   stock has been falling since the last restock), typicalPerHour (the median selling pace over the whole history),
+ *   restockLevel (what the stock typically refills to), outSince (when it was last seen hit zero).
  * Anything that cannot be worked out from the data so far is null.
  */
 export function analyseItem(series, nowS) {
-  const empty = { current: null, peak: null, observations: series?.length ?? 0, spanS: 0, lastRestockAt: null, restocks: 0, cycleS: null, cycles: 0, nextRestockAt: null, depletionPerHour: null, emptiesAt: null, outSince: null };
+  const empty = { current: null, peak: null, observations: series?.length ?? 0, spanS: 0, lastRestockAt: null, restocks: 0, cycleS: null, cycles: 0, nextRestockAt: null, depletionPerHour: null, typicalPerHour: null, restockLevel: null, emptiesAt: null, outSince: null };
   if (!series || series.length === 0) return empty;
   const current = series[series.length - 1][1];
   const peak = Math.max(...series.map((p) => p[1]));
@@ -90,6 +91,17 @@ export function analyseItem(series, nowS) {
   }
   res.restocks = times.length;
   res.lastRestockAt = times.length ? times[times.length - 1] : null;
+  // What a refill brings the stock up to: the highest reading within a couple of hours of each restock.
+  if (times.length) {
+    res.restockLevel = median(times.map((t) => Math.max(...series.filter((p) => p[0] >= t && p[0] <= t + RESTOCK_CLUSTER_S).map((p) => p[1]))));
+  }
+  // The steady selling pace: the median drop per hour across every stretch where the stock only fell.
+  const rates = [];
+  for (let i = 1; i < series.length; i += 1) {
+    const hours = (series[i][0] - series[i - 1][0]) / 3600;
+    if (hours > 0 && series[i][1] < series[i - 1][1]) rates.push((series[i - 1][1] - series[i][1]) / hours);
+  }
+  if (rates.length) res.typicalPerHour = median(rates);
   if (times.length >= 2) {
     const gaps = times.slice(1).map((t, i) => t - times[i]);
     res.cycleS = median(gaps);

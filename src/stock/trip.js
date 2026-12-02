@@ -1,6 +1,7 @@
 // For one item: which country to fly to, when to leave, and whether to bring medical supplies. Pure.
 import { COUNTRIES } from '../data/countries.js';
 import { FLIGHT_MINUTES, PLANES, ticketCost } from '../data/flights.js';
+import { forecastStock } from './forecast.js';
 import { analyseItem } from './history.js';
 
 const LAND_AFTER_RESTOCK_S = 10 * 60; // aim to land this long after a predicted restock, not on it
@@ -26,8 +27,8 @@ export function itemOptions({ itemId, countries, prices, history, plane = 'stand
     const analysis = analyseItem(history?.[key]?.[itemId], nowS);
     const affordable = stock.cost > 0 ? Math.floor(money / stock.cost) : capacity;
     const wanted = Math.max(0, Math.min(capacity, affordable));
-    // Stock on arrival: what is there now, less what has been selling since, at the pace we have seen.
-    const expected = analysis.depletionPerHour == null ? stock.quantity : Math.max(0, Math.floor(stock.quantity - (analysis.depletionPerHour * oneWay) / 60));
+    // Stock on arrival: what is there now, selling down at the pace seen and refilled at the usual restock times.
+    const expected = Math.max(0, Math.floor(forecastStock({ analysis, current: stock.quantity, nowS, atS: nowS + oneWay * 60 }).quantity));
     const units = Math.min(wanted, expected);
     const profitPerUnit = market == null ? null : market - stock.cost;
     const roundTrip = oneWay * 2;

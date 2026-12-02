@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert, Button, Checkbox, FormControlLabel, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead,
   TableRow, TextField, Typography,
@@ -8,6 +8,7 @@ import { readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES } from '../data/flights.js';
 import { groupTrips, planRoute } from '../planner/plan.js';
+import { makeForecast } from '../stock/forecast.js';
 import { DEFAULT_HOURS, planOverrides } from '../planner/overrides.js';
 import ItemImage from './ItemImage.jsx';
 import { tableSx } from './layout.js';
@@ -20,6 +21,12 @@ function perkNote(cap) {
   return cap ? `From your perks: ${cap.base} + ${cap.extra}` : 'From your perks';
 }
 
+const clock = (s) => new Date(s * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const inMinutes = (s, nowS) => {
+  const m = Math.round((s - nowS) / 60);
+  return m <= 0 ? 'now' : m < 60 ? `in ${m}m` : `in ${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+};
+
 function duration(minutes) {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
@@ -30,21 +37,30 @@ function duration(minutes) {
  * Plan flights from the cash and time you have: which countries, in which order, and what to buy.
  * `plane` is the plane actually used (the detected one when the setting is Auto); `planeSetting` is what the player chose.
  */
-export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash, pageCapacity, autoCapacity, onResetCapacity }) {
+export default function PlanTab({ countries, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash, pageCapacity, autoCapacity, onResetCapacity, history }) {
   const pageMoney = useMemo(() => readPageMoney(), []);
   const [hours, setHours] = useState(() => String(getSetting('plan_hours')));
   const [restock, setRestock] = useState(() => getSetting('plan_restock'));
   const [tickets, setTickets] = useState(() => getSetting('plan_tickets'));
   const [full, setFull] = useState(() => getSetting('plan_full'));
+  const [predict, setPredict] = useState(() => getSetting('plan_forecast'));
+  // The plan's times are from "now", so now has to keep moving.
+  const [nowS, setNowS] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const timer = setInterval(() => setNowS(Math.floor(Date.now() / 1000)), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   const [diagnostics, setDiagnostics] = useState(null);
   const effective = capacity + (useBonus ? bonus : 0); // what the plan is built for
   const cashN = Math.max(0, Number(String(cash).replace(/[^\d.]/g, '')) || 0);
   const minutes = Math.max(0, Math.round((Number(hours) || 0) * 60));
 
+  // Predicted stock at any landing time, from the recorded history (needs a cycle or a pace to say anything).
+  const forecast = useMemo(() => (predict && countries ? makeForecast(countries, history ?? {}, nowS) : null), [predict, countries, history, nowS]);
   const plan = useMemo(
-    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets, full }) : null),
-    [countries, prices, effective, cashN, minutes, plane, restock, tickets, full],
+    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets, full, forecast, nowS }) : null),
+    [countries, prices, effective, cashN, minutes, plane, restock, tickets, full, forecast, nowS],
   );
   const rows = useMemo(() => (plan ? groupTrips(plan.trips) : []), [plan]);
 
@@ -141,6 +157,10 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
           label="Count ticket costs"
         />
         <FormControlLabel
+          control={<Checkbox size="small" checked={predict} onChange={(e) => remember('plan_forecast', e.target.checked, setPredict)} />}
+          label="Predict stock at landing"
+        />
+        <FormControlLabel
           control={<Checkbox size="small" checked={full} onChange={(e) => remember('plan_full', e.target.checked, setFull)} />}
           label="Assume stock is full"
         />
@@ -161,7 +181,7 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
         <>
           <Alert severity="success" icon={false}>
             <b>{plan.trips.length} {plan.trips.length === 1 ? 'trip' : 'trips'}</b> in {duration(plan.minutesUsed)}
-            {plan.minutesLeft > 0 ? ` (${duration(plan.minutesLeft)} spare)` : ''}: about <b>{money(plan.totalProfit)}</b> profit{tickets ? ' after tickets' : ''}.
+            {plan.minutesLeft > 0 ? ` (${duration(plan.minutesLeft)} spare)` : ''}, back by {clock(nowS + plan.minutesUsed * 60)}: about <b>{money(plan.totalProfit)}</b> profit{tickets ? ' after tickets' : ''}.
             {' '}Cash {money(plan.startMoney)} to {money(plan.endMoney)}.
           </Alert>
           <Table size="small" sx={tableSx}>
@@ -178,6 +198,10 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
                 <TableRow key={i}>
                   <TableCell>
                     {r.count > 1 ? `${r.count} × ` : ''}{r.country}
+                    <Typography variant="caption" display="block" color="primary.main">
+                      Leave {clock(r.departAt)} ({inMinutes(r.departAt, nowS)}) · land {clock(r.landAt)}
+                      {r.waitMinutes > 0 ? ` · after waiting ${duration(r.waitMinutes)}` : ''}
+                    </Typography>
                     <Typography variant="caption" display="block" color="text.secondary">
                       {r.count > 1 ? 'First trip:' : 'Buy:'}
                     </Typography>
@@ -186,7 +210,7 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
                         <Stack key={p.id} direction="row" spacing={0.5} alignItems="center" onClick={() => onSelectItem?.(p.id)}
                           sx={{ cursor: onSelectItem ? 'pointer' : 'default' }} title="Open this item">
                           <ItemImage id={p.id} name={p.name} size={22} />
-                          <Typography variant="caption" color="text.secondary">{p.name} ×{p.count}</Typography>
+                          <Typography variant="caption" color="text.secondary">{p.name} ×{p.count}{p.expected != null ? ` (~${p.expected.toLocaleString()} expected)` : ''}</Typography>
                         </Stack>
                       ))}
                     </Stack>
@@ -200,7 +224,7 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
           </Table>
           <Typography variant="caption" color="text.secondary">
             An estimate. It sells at Torn's market value, ignores selling fees and delays, and uses YATA's stock as it is now
-            (updated about hourly).{full ? ' Every shelf is taken to be full, so this is the most the route could earn, not what today\'s stock allows.' : restock ? '' : ' Stock bought on one trip is not counted again on the next.'}
+            (updated about hourly).{forecast && !full ? ' Each trip is planned against the stock predicted for when it lands, from the history this browser has recorded, so trips may wait at home for a restock; with little history the prediction is cautious.' : ''}{full ? ' Every shelf is taken to be full, so this is the most the route could earn, not what today\'s stock allows.' : restock ? '' : ' Stock bought on one trip is not counted again on the next.'}
             {tickets ? ' Spend includes the ticket there; the way home is taken to be free.' : ''}
           </Typography>
         </>
