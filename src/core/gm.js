@@ -15,11 +15,12 @@ export function setStored(key, value) {
  * GET a JSON document with GM_xmlhttpRequest, so the userscript's @connect rules apply.
  * `label` names the service in error messages, e.g. "YATA".
  */
-export function getJson(url, label) {
+export function getJson(url, label, { headers } = {}) {
   return new Promise((resolve, reject) => {
     GM_xmlhttpRequest({
       method: 'GET',
       url,
+      headers,
       timeout: 15000,
       onload: (res) => {
         if (res.status !== 200) return reject(new Error(`${label} HTTP ${res.status}`));

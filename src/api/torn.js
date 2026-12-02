@@ -39,3 +39,28 @@ export function getMarketPrices(apiKey) {
     return { prices: parseMarketPrices(payload) };
   });
 }
+
+// ---- Torn API v2 ----
+// v2 takes the key in an Authorization header, which keeps it out of URLs and logs.
+const TORN_V2 = 'https://api.torn.com/v2';
+const MEMBERS_TTL_MS = 20 * 1000; // Torn allows 100 calls/min per key; this stays far below it.
+
+export async function tornV2Get(path, apiKey, params = {}) {
+  if (!apiKey) throw new Error('Add your Torn API key first');
+  const query = new URLSearchParams({ comment: 'TornAid', ...params }).toString();
+  const payload = await getJson(`${TORN_V2}${path}?${query}`, 'Torn API', {
+    headers: { Authorization: `ApiKey ${apiKey}` },
+  });
+  assertNoTornError(payload);
+  return payload;
+}
+
+/** Returns { members, fetchedAt, stale } for a faction. `members` is the raw v2 list, see war/targets.js. */
+export function getFactionMembers(factionId, apiKey) {
+  const id = String(factionId).replace(/\D/g, '');
+  if (!id) return Promise.reject(new Error('Enter an enemy faction ID'));
+  return cached(`faction_members_${id}`, MEMBERS_TTL_MS, async () => {
+    const payload = await tornV2Get(`/faction/${id}`, apiKey, { selections: 'members', striptags: 'true' });
+    return { members: payload.members ?? null };
+  });
+}

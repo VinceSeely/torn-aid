@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { ThemeProvider, createTheme } from '@mui/material';
-import FlightPanel from './ui/FlightPanel.jsx';
+import App from './ui/App.jsx';
 
 // No CssBaseline here: it would restyle Torn's own page globally.
 const theme = createTheme({ palette: { mode: 'dark' } });
@@ -12,6 +12,6 @@ document.body.appendChild(host);
 
 createRoot(host).render(
   <ThemeProvider theme={theme}>
-    <FlightPanel />
+    <App />
   </ThemeProvider>,
 );

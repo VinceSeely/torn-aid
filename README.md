@@ -39,6 +39,13 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 - **Refresh** reloads the data. Stock is cached for 5 minutes and prices for 30 minutes, and YATA itself updates about hourly, so refreshing sooner changes little.
 - **Settings** reopens the key and capacity fields.
 
+### War targets
+
+1. Click **War** in the buttons under the panel (click the active button again to hide the panel). It remembers your choice.
+2. Enter the enemy faction's ID and click **Load**. It uses the same API key as the Flights panel, so set that first.
+3. The list shows each member sorted by how soon you can hit them: Okay first, then hospital or jail by soonest release (with a live countdown), then travelling, then abroad. **Attack** opens Torn's attack page for members who are Okay.
+4. It refreshes every 30 seconds. The countdowns tick every second without a new request.
+
 ### What the messages mean
 
 - *YATA is unavailable. Showing cached data.* YATA couldn't be reached, so you're seeing the last saved copy. Check the chip for its age.
@@ -57,6 +64,8 @@ Market prices come from the Torn API (`torn?selections=items`, field `market_val
 - `src/api/torn.js`: Torn API client. Loads item market values with the player's own key and caches them for 30 minutes.
 - `src/api/yata.js`: reads YATA's foreign-stock export, with a client-side cache and stale fallback.
 - `src/planner/rank.js`: pure ranking logic (profit = units × (market − abroad cost)), tested in `test/`.
+- `src/war/targets.js`: pure logic that turns a faction's member list into ranked targets, tested in `test/`.
+- `src/ui/WarPanel.jsx` and `src/ui/App.jsx`: the war targets panel and the Flights/War switcher.
 - `src/ui/FlightPanel.jsx`: MUI panel with settings (API key, capacity), country tabs and the ranked table.
 - `src/main.jsx`: mounts the panel. It skips `CssBaseline` so Torn's page isn't restyled.
 - `vite.config.js`: builds `torn-aid.user.js` through `vite-plugin-monkey`.
@@ -82,6 +91,8 @@ Not yet tested against the live server.
 The Torn API key is stored only in the browser's userscript storage and is sent only to `api.torn.com`. A Public-access key is enough. Torn Aid never shares or pools keys.
 
 ## Licensing
+
+The war helpers take their feature set from Hypercube (Tesseract [53940], itself built on War Tab 2.1 by TribeLoop) and the Wartorn Companion. Hypercube is MIT-licensed per its author's statement to this project, and Wartorn Companion declares `@license MIT`. The war targets code so far is written from scratch. If code is copied from either one later, keep its copyright notice with it. The key-sharing "pool" in Hypercube is deliberately not carried over: keys are the player's own and go only to `api.torn.com`.
 
 YATA's source is GPL-3. This project calls YATA's public API and doesn't copy its code.
 
