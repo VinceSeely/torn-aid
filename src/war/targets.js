@@ -1,3 +1,4 @@
+import { toText } from '../core/text.js';
 // Turns a faction's member list into attackable-target rows. Pure, so it is tested without a browser.
 // Expected member shape (Torn API v2): { id, name, level, status: { state, description, until },
 // last_action: { status, timestamp, relative } }. The list may be an array or an object keyed by id.
@@ -9,10 +10,10 @@ export function normalizeMembers(raw) {
     .filter((m) => m && m.id != null)
     .map((m) => ({
       id: Number(m.id),
-      name: m.name ?? `#${m.id}`,
+      name: toText(m.name) ?? `#${m.id}`,
       level: m.level ?? null,
-      state: m.status?.state ?? 'Unknown',
-      description: m.status?.description ?? '',
+      state: toText(m.status?.state) ?? 'Unknown',
+      description: toText(m.status?.description) ?? '',
       until: m.status?.until ?? 0,
       online: m.last_action?.status ?? null,
     }));

@@ -2,6 +2,7 @@
 // effectiveness (working stats, settled in, addiction and so on). The shapes are not something we can check from here, so
 // the parts are listed as Torn sends them rather than assumed by name, and anything missing comes back as null.
 import { cached } from '../core/gm.js';
+import { toNumber, toText } from '../core/text.js';
 import { assertNoTornError, tornV2Get } from './torn.js';
 
 const TTL_MS = 2 * 60 * 1000;
@@ -27,11 +28,12 @@ export function parseEmployee(payload, who) {
   if (!mine) return null;
   const parts = {};
   for (const [key, value] of Object.entries(mine.effectiveness ?? {})) {
-    if (typeof value === 'number' && Number.isFinite(value)) parts[key] = value;
+    const n = toNumber(value); // a number, or a small object holding one
+    if (n !== null) parts[key] = n;
   }
   return {
-    position: mine.position ?? null,
-    days: Number.isFinite(Number(mine.days_in_company)) ? Number(mine.days_in_company) : null,
+    position: toText(mine.position), // Torn may send { id, name }; drawing an object as text crashes the widget
+    days: toNumber(mine.days_in_company),
     effectiveness: parts,
     total: parts.total ?? null,
   };

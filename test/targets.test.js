@@ -49,3 +49,11 @@ test('travel statuses get short labels', () => {
   assert.equal(statusLabel({ state: 'Abroad', description: 'In Switzerland' }), 'In Switzerland');
   assert.equal(statusLabel({ state: 'Federal', description: '' }), 'Federal');
 });
+
+test('member names and statuses that arrive as objects are turned into text, never drawn as objects', () => {
+  const rows = normalizeMembers([{ id: 4, name: { id: 4, name: 'Dee' }, level: 20, status: { state: { name: 'Okay' }, description: { text: 'Fine' } } }]);
+  assert.equal(rows[0].name, 'Dee');
+  assert.equal(rows[0].state, 'Okay');
+  assert.equal(rows[0].description, 'Fine');
+  assert.equal(normalizeMembers([{ id: 5, name: { id: 5 }, status: {} }])[0].name, '#5');
+});

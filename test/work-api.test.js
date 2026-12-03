@@ -55,3 +55,13 @@ test('drug stats now carry every drug count for the company tracker', () => {
   assert.equal(stats.counts.opium, null); // not given
   assert.equal(stats.rehabs, 2);
 });
+
+test('a position sent as an object, and effectiveness parts sent as small objects, are read safely', () => {
+  const payload = { employees: [{ id: 7, name: 'Ann', position: { id: 3, name: 'Manager' }, days_in_company: '120', effectiveness: { working_stats: { value: 45 }, addiction: { amount: -7 }, settled_in: 10, note: { text: 'ignored' }, total: '51' } }] };
+  const e = parseEmployee(payload, { id: 7, name: 'Ann' });
+  assert.equal(e.position, 'Manager'); // used to reach the screen as an object and crash it
+  assert.equal(e.days, 120);
+  assert.deepEqual(e.effectiveness, { working_stats: 45, addiction: -7, settled_in: 10, total: 51 });
+  assert.equal(parseEmployee({ employees: [{ id: 7, position: [1, 2] }] }, { id: 7 }).position, null);
+  assert.equal(parseEmployee({ employees: [{ id: 7, position: { id: 3 } }] }, { id: 7 }).position, null); // nothing to show, never an object
+});

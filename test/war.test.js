@@ -57,3 +57,13 @@ test('a war is live only once its start time has passed', () => {
   assert.equal(warIsLive(readWar({ ...ranked, start: NOW + 120 }, 1, NOW), NOW + 120), true);
   assert.equal(warIsLive(null, NOW), false);
 });
+
+test('faction names and scores that arrive as objects or text never reach the screen as objects', () => {
+  const odd = { war_id: 1, start: NOW - 60, end: 0, target: 100, factions: [{ id: 1, name: { id: 1, name: 'Us' }, score: '12', chain: { value: 3 } }, { id: 2, name: { id: 2 }, score: { amount: 8 } }] };
+  const war = readWar(odd, 1, NOW);
+  assert.equal(war.ours.name, 'Us');
+  assert.equal(war.ours.score, 12);
+  assert.equal(war.ours.chain, 3);
+  assert.equal(war.enemy.name, 'the enemy'); // nothing usable: a plain word, not an object
+  assert.equal(war.enemy.score, 8);
+});

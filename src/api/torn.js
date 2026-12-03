@@ -2,6 +2,7 @@
 // and sent only to api.torn.com. Never pool or forward keys: that breaks Torn's API rules.
 import { cached, getJson, setStored } from '../core/gm.js';
 import { setSetting } from '../core/settings.js';
+import { toText } from '../core/text.js';
 
 export const TORN_ITEMS_URL = 'https://api.torn.com/torn/?selections=items&comment=TornAid';
 const PRICES_CACHE_KEY = 'market_prices_v3'; // v3 also holds item types and medical items
@@ -48,7 +49,7 @@ export function parseMedical(payload) {
   assertNoTornError(payload);
   const meds = {};
   for (const [id, item] of Object.entries(payload?.items ?? {})) {
-    if (String(item?.type).toLowerCase() === 'medical') meds[id] = { name: item.name ?? `Item ${id}`, effect: item.effect ?? item.description ?? '' };
+    if (String(item?.type).toLowerCase() === 'medical') meds[id] = { name: toText(item.name) ?? `Item ${id}`, effect: toText(item.effect) ?? toText(item.description) ?? '' };
   }
   return meds;
 }

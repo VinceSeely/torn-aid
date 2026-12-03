@@ -1,3 +1,5 @@
+import { toNumber, toText } from '../core/text.js';
+
 // Ranked war state: which faction we are fighting and how the score stands. Pure.
 // Expected `ranked` shape (Torn API v2, faction wars): { war_id, start, end, target, winner,
 // factions: [{ id, name, score, chain }] }. Null or missing means no war.
@@ -13,8 +15,8 @@ export function readWar(ranked, ourId, nowS) {
     start: ranked.start,
     end: ranked.end || null,
     target: ranked.target,
-    enemy: { id: theirs.id, name: theirs.name, score: theirs.score ?? 0, chain: theirs.chain ?? 0 },
-    ours: { id: ours.id, name: ours.name, score: ours.score ?? 0, chain: ours.chain ?? 0 },
+    enemy: { id: theirs.id, name: toText(theirs.name) ?? 'the enemy', score: toNumber(theirs.score) ?? 0, chain: toNumber(theirs.chain) ?? 0 },
+    ours: { id: ours.id, name: toText(ours.name) ?? 'us', score: toNumber(ours.score) ?? 0, chain: toNumber(ours.chain) ?? 0 },
   };
 }
 
