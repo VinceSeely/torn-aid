@@ -318,7 +318,10 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
                       ))}
                     </Stack>
                   </TableCell>
-                  <TableCell align="right">{duration(r.minutes)}</TableCell>
+                  <TableCell align="right">
+                    {duration(r.minutes)}
+                    {r.count > 1 && <Typography variant="caption" display="block" color="text.secondary">{r.count} × {duration(r.minutes / r.count)}</Typography>}
+                  </TableCell>
                   <TableCell align="right">{money(r.spend)}</TableCell>
                   <TableCell align="right">{money(r.profit)}</TableCell>
                 </TableRow>
