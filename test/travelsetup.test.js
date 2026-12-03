@@ -87,3 +87,21 @@ test('the setup uses the perk for the airstrip and for the carry', () => {
   const blind = travelSetup({ shares: null, jetStock: null, airstrip: null, perkAirstrip: null, perks: null });
   assert.deepEqual([blind.airstrip, blind.capacity], [null, null]);
 });
+
+test('upgrades sent as on/off flags are read, and an all-off list is "none installed", not "none named"', () => {
+  const flags = { properties: { 1: { property: 'Private Island', modifications: { hot_tub: 1, sauna: 1, pool: 1, open_bar: 1, shooting_range: 1, airstrip: 1 } }, 2: { property: 'Apartment', modifications: { interior: 0, hot_tub: 0, airstrip: 0 } } } };
+  const [island, flat] = readProperties(flags);
+  assert.deepEqual(island.mods, ['hot_tub', 'sauna', 'pool', 'open_bar', 'shooting_range', 'airstrip']);
+  assert.equal(hasAirstrip(flags), true);
+  assert.deepEqual(flat.mods, []);
+  assert.equal(flat.flags, 3); // three possible upgrades, none installed
+  assert.equal(readProperties({ properties: { 1: { property: 'Mansion', modifications: [0, 0] } } })[0].flags, 0); // a plain list is not flags
+});
+
+test('the real account\'s perks add up to 26', () => {
+  const perks = { faction_perks: ['+ 9 travel item capacity'], property_perks: ['+ Access to airstrip'], enhancer_perks: ['+ 2 travel items (Medium Suitcase)'] };
+  const cap = perkCapacity(perks);
+  assert.deepEqual(cap.lines.map((l) => [l.source, l.n]), [['faction', 9], ['enhancer', 2]]);
+  assert.equal(BASE_CAPACITY + cap.extra, 26);
+  assert.equal(perkGivesAirstrip(perks), true);
+});

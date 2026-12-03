@@ -35,3 +35,12 @@ export function resolveCapacity({ yours, saved, pageCapacity, perks = null, last
   if (lastPage) return { value: lastPage, source: 'page-last' };
   return { value: ASSUMED_CAPACITY, source: 'assumed' };
 }
+
+/**
+ * Whether the "Extra later" figure is already included in the carry that your perks add up to: returns the matching perk
+ * line ({ source, text, n }) when one adds exactly that many items, else null. Used to warn about counting it twice.
+ */
+export function bonusAlreadyCounted(bonus, lines) {
+  if (!(bonus > 0) || !Array.isArray(lines)) return null;
+  return lines.find((l) => l.n === bonus) ?? null;
+}

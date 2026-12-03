@@ -36,3 +36,14 @@ test('what the player typed is never replaced by the page, and the page is only 
   assert.deepEqual(resolveCapacity({ yours: false, saved: 5, pageCapacity: 11, perks: 17, lastPage: 9 }), { value: 11, source: 'page' });
   assert.deepEqual(resolveCapacity({ yours: true, saved: 20, pageCapacity: 11, perks: 17, lastPage: 9 }), { value: 20, source: 'you' });
 });
+
+import { bonusAlreadyCounted } from '../src/planner/overrides.js';
+
+test('an Extra later figure that your perks already include is spotted, so it is not counted twice', () => {
+  const lines = [{ source: 'faction', text: '+ 9 travel item capacity', n: 9 }, { source: 'enhancer', text: '+ 2 travel items', n: 2 }];
+  assert.equal(bonusAlreadyCounted(9, lines).source, 'faction');
+  assert.equal(bonusAlreadyCounted(2, lines).source, 'enhancer');
+  assert.equal(bonusAlreadyCounted(5, lines), null);
+  assert.equal(bonusAlreadyCounted(0, lines), null);
+  assert.equal(bonusAlreadyCounted(9, undefined), null);
+});

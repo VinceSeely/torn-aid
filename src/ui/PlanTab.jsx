@@ -10,7 +10,7 @@ import { PLANES, roundTripMinutes } from '../data/flights.js';
 import { groupTrips, planRoute } from '../planner/plan.js';
 import { rehabPlan } from '../addiction/model.js';
 import { makeForecast } from '../stock/forecast.js';
-import { DEFAULT_HOURS, planOverrides } from '../planner/overrides.js';
+import { bonusAlreadyCounted, DEFAULT_HOURS, planOverrides } from '../planner/overrides.js';
 import ItemImage from './ItemImage.jsx';
 import { tableSx } from './layout.js';
 
@@ -129,6 +129,11 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
         <Typography variant="caption" color="text.secondary">
           The travel page says {pageCapacity}; your {capacity} is being used. <Button size="small" onClick={onResetCapacity} sx={{ textTransform: 'none' }}>Use {pageCapacity}</Button>
         </Typography>
+      )}
+      {useBonus && bonusAlreadyCounted(bonus, setup?.setup?.capacity?.lines) && (
+        <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => { onBonus(0); onUseBonus(false); }}>Clear it</Button>}>
+          Your perks already add +{bonus} ({bonusAlreadyCounted(bonus, setup.setup.capacity.lines).source}), so Extra later counts it twice.
+        </Alert>
       )}
       <Stack direction="row" spacing={1} alignItems="flex-start">
         <TextField size="small" type="number" label="Extra later" value={bonus || ''} sx={{ width: 110 }}

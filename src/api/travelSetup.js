@@ -49,13 +49,13 @@ function modNames(mods) {
   return [];
 }
 
-/** Property entries as [{ name, mods: [string], raw }], whether Torn sends a list or an object keyed by id. */
+/** Property entries as [{ name, mods: [string], flags, raw }] (`flags` is how many on/off upgrades Torn listed, installed or not), whether Torn sends a list or an object keyed by id. */
 export function readProperties(payload) {
   const raw = payload?.properties;
   const list = Array.isArray(raw) ? raw : Object.values(raw ?? {});
   return list.map((p) => {
     const mods = p?.modifications ?? p?.upgrades;
-    return { name: nameOf(p?.property ?? p?.name ?? p), mods: modNames(mods), seenMods: mods != null, raw: mods == null ? '' : JSON.stringify(mods) };
+    return { name: nameOf(p?.property ?? p?.name ?? p), mods: modNames(mods), seenMods: mods != null, flags: mods && typeof mods === 'object' && !Array.isArray(mods) ? Object.keys(mods).length : 0, raw: mods == null ? '' : JSON.stringify(mods) };
   });
 }
 
@@ -183,7 +183,7 @@ export async function getTravelDiagnostics(apiKey) {
     assertNoTornError(payload);
     const props = readProperties(payload);
     if (props.length === 0) return ['Properties: none listed'];
-    return props.map((p) => `Property: ${p.name || '(no name)'}${p.seenMods ? ` — upgrades: ${p.mods.join(', ') || `none named (Torn sent ${p.raw.slice(0, 120)})`}` : ' — upgrades not shown'}`);
+    return props.map((p) => `Property: ${p.name || '(no name)'}${p.seenMods ? ` — upgrades: ${p.mods.join(', ') || (p.flags > 0 ? `none installed (${p.flags} possible)` : `none named (Torn sent ${p.raw.slice(0, 120)})`)}` : ' — upgrades not shown'}`);
   });
   await attempt('Perks', async () => {
     const payload = await get('user/?selections=perks');
