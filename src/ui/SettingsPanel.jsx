@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, IconButton, InputAdornment, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { saveApiKey } from '../api/torn.js';
+import { VERSION } from '../core/version.js';
 import { defaultOf, getSetting, setSetting } from '../core/settings.js';
 import { restoreItem } from '../planner/ignore.js';
 import IgnoredList from './IgnoredList.jsx';
@@ -83,6 +84,7 @@ export default function SettingsPanel({ onSaved, onResetPosition }) {
         <IgnoredList ignored={excluded} defaultOpen showEmpty onRestore={(id) => saveExcluded(restoreItem(excluded, id))} onRestoreAll={() => saveExcluded({})} />
         <Button variant="contained" onClick={save}>Save</Button>
         <Button size="small" onClick={onResetPosition}>Reset widget position</Button>
+        <Typography variant="caption" color="text.secondary">Torn Aid version {VERSION}</Typography>
       </Stack>
     </Paper>
   );

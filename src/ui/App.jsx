@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, Button, Paper, Snackbar, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import AddictionPanel from './AddictionPanel.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import ChainPanel from './ChainPanel.jsx';
 import FlightPanel from './FlightPanel.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
@@ -47,6 +48,15 @@ export default function App({ host }) {
   }
 
   // The key prompt reports whether its check worked; panels reload only when a key was actually saved.
+  // Forget the saved layout (open tab, collapsed state, position), for when a saved value is what broke a tab.
+  function resetLayout() {
+    setSetting('view', 'flights');
+    setSetting('collapsed', false);
+    drag.reset();
+    setView('flights');
+    setCollapsed(false);
+  }
+
   const keySaved = (result, saved = true) => {
     if (result) setToast({ message: result.text, severity: result.severity, sticky: false, key: Date.now() });
     if (saved) setVersion((v) => v + 1);
@@ -73,7 +83,10 @@ export default function App({ host }) {
         </Button>
       ) : (
         <>
-          {panel}
+          {/* A crash while a tab draws stays inside that tab: the buttons below keep working, and the message shows what failed. */}
+          <ErrorBoundary key={view} label={'The ' + view + ' tab'} onSwitch={view === 'flights' ? undefined : () => choose(null, 'flights')} onReset={resetLayout}>
+            {panel}
+          </ErrorBoundary>
           <WarBar war={war.war} now={war.now} />
           {chainRunning && view !== 'chain' && (
             <Paper elevation={3} sx={stripSx}><ChainTimer chain={chain} /></Paper>

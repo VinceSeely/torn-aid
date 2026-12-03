@@ -3,12 +3,52 @@
 
 const PREFIX = 'torn_aid_';
 
+/**
+ * Makes a stored value safe to use, whatever the userscript manager handed back. Tampermonkey returns exactly what was
+ * stored, but others (Torn PDA's, for one) may return JSON text, an empty string for a missing key, or numbers and
+ * booleans as text. A value of the wrong type used to be able to crash a panel while it rendered, which takes the whole
+ * widget down with it, so the fallback's type decides what is acceptable:
+ *   - missing, '' or the wrong type -> the fallback
+ *   - JSON text for an object, array, number, boolean or string -> parsed
+ *   - fallback null (the type is not known) -> any object or array, anything else as it is
+ */
+export function coerce(raw, fallback) {
+  if (raw === undefined || raw === null) return fallback;
+  let v = raw;
+  if (typeof v === 'string') {
+    const t = v.trim();
+    if ((t === '' && fallback !== '') || t === 'null') return fallback; // '' is a missing key; "null" is a stored null
+    const wantsString = typeof fallback === 'string';
+    // JSON text: "…" for a string, or {…} [...] numbers and booleans for the rest
+    if (/^["{\[]/.test(t) || (!wantsString && /^(?:-?\d+(?:\.\d+)?|true|false|null)$/.test(t))) {
+      try {
+        v = JSON.parse(t);
+      } catch {
+        v = raw;
+      }
+    }
+  }
+  if (fallback === null || fallback === undefined) return v;
+  if (Array.isArray(fallback)) return Array.isArray(v) ? v : fallback;
+  if (typeof fallback === 'object') return v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
+  if (typeof fallback === 'number') return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+  return typeof v === typeof fallback ? v : fallback;
+}
+
 export function getStored(key, fallback = null) {
-  return GM_getValue(PREFIX + key, fallback);
+  try {
+    return coerce(GM_getValue(PREFIX + key, fallback), fallback);
+  } catch {
+    return fallback; // a broken storage layer must never stop the widget from drawing
+  }
 }
 
 export function setStored(key, value) {
-  GM_setValue(PREFIX + key, value);
+  try {
+    GM_setValue(PREFIX + key, value);
+  } catch {
+    // nothing sensible to do; the value just is not kept
+  }
 }
 
 /** A request through GM_xmlhttpRequest (GET unless told otherwise), so the userscript's @connect rules apply. Resolves { status, text } for any HTTP status. */

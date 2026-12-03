@@ -1,6 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { ThemeProvider, createTheme } from '@mui/material';
+import { setSetting } from './core/settings.js';
 import App from './ui/App.jsx';
+import ErrorBoundary from './ui/ErrorBoundary.jsx';
 
 // No CssBaseline here: it would restyle Torn's own page globally.
 // The widget sits at z-index 99999 so it floats above Torn's page, so MUI's own layers (menus, tooltips, notices)
@@ -29,8 +31,12 @@ Object.assign(host.style, {
 });
 document.body.appendChild(host);
 
+// The outer guard is the last resort: if the whole app fails to draw, a plain message with the version is shown instead
+// of nothing at all, and the saved layout can be cleared.
 createRoot(host).render(
-  <ThemeProvider theme={theme}>
-    <App host={host} />
-  </ThemeProvider>,
+  <ErrorBoundary plain onReset={() => { setSetting('view', 'flights'); setSetting('collapsed', false); setSetting('position', null); }}>
+    <ThemeProvider theme={theme}>
+      <App host={host} />
+    </ThemeProvider>
+  </ErrorBoundary>,
 );

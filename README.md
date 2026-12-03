@@ -154,6 +154,14 @@ While a ranked war is on, a strip under the panel shows both scores, the lead (o
 - The profit figure is an estimate. It uses Torn's average market value, not the cheapest current listing, and ignores travel costs and any selling fees.
 - Your keys stay in the userscript manager's storage in your browser. The Torn key goes only to `api.torn.com`, in a request header. The FFScouter key goes only to `ffscouter.com`, in the URL, because that is the only way it accepts keys.
 
+## If it does not show up (Torn PDA and phones)
+
+- **Size:** the built script is minified, about 550 KB, because a script over 1 MB is a lot for a phone web view. For a readable build when debugging, build with `TORN_AID_NO_MINIFY=1`.
+- **A tab that crashes no longer takes the widget with it.** If something fails while a tab draws, that tab shows "The ... tab hit a problem (Torn Aid 0.1.N)" with the error text and the start of the stack, right in the widget, so it can be photographed. The tab buttons keep working; **Try again**, **Go to Flights** and **Reset saved layout** are on the message. If the whole app fails, a plain message with the version is shown instead of nothing.
+- **Saved values are checked when they are read.** Torn PDA's storage may give back JSON text, an empty string for a missing key, or numbers as text, where Tampermonkey gives back exactly what was stored. A saved value of the wrong type is converted or replaced by its default instead of reaching a panel and crashing it.
+- **Which version is running:** Settings shows "Torn Aid version 0.1.N" at the bottom. Each push to `main` publishes a new version to the gist, so if PDA still shows an old number, reinstall from the gist link.
+- If **nothing at all** appears, not even the small bar of buttons, the script is probably not being injected, which happens before any of this code runs. Check Torn PDA's userscript list for the script and any error it reports for it.
+
 ## Publishing to a gist
 
 CI publishes every build on `main` to this gist, so you install from one link and Tampermonkey updates itself: https://gist.github.com/VinceSeely/8c0f3771097de8fdcddf22208ca6bcb9. The repo is private, so its own raw links would not work for Tampermonkey. The gist is secret: unlisted, but readable by anyone with the link.

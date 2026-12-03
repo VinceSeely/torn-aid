@@ -14,7 +14,10 @@ const historyUrl = gistBase ? `${gistBase}/stock-history.json` : '';
 
 export default defineConfig({
   // The shared stock history file the hourly collector writes; empty in a local build, which then only keeps its own.
-  define: { __TORN_AID_HISTORY_URL__: JSON.stringify(historyUrl) },
+  define: { __TORN_AID_HISTORY_URL__: JSON.stringify(historyUrl), __TORN_AID_VERSION__: JSON.stringify(version) },
+  // Minified, so the script is about half the size: a 1 MB+ userscript is a lot for a phone web view such as Torn PDA's.
+  // Set TORN_AID_NO_MINIFY=1 for a readable build when debugging.
+  build: { minify: process.env.TORN_AID_NO_MINIFY ? false : 'esbuild' },
   plugins: [
     react(),
     monkey({
