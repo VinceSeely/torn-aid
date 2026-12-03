@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Chip, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, Chip, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography, useTheme } from '@mui/material';
 import { getAddiction } from '../api/addiction.js';
 import { getWork, partLabel } from '../api/work.js';
 import { toNumber, toText } from '../core/text.js';
 import { COMPANY, forecast as companyForecast, newTrack, nextBoundary, observe as observeWork } from '../addiction/company.js';
 import { getSetting, setSetting, defaultOf } from '../core/settings.js';
 import {
-  advice, apFromPct, effectiveTarget, learnDrop, level, MODEL, pctFromAp, pushReading, rehabPlan, waitPlan, workTargetPct,
+  advice, apFromPct, effectiveTarget, learnDrop, level, MODEL, pctFromAp, projectDecay, pushReading, rehabPlan, waitPlan, workTargetPct,
 } from '../addiction/model.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import { panelSx } from './layout.js';
@@ -29,23 +29,85 @@ function clock(ms) {
 const SEVERITY = { ok: 'success', wait: 'info', rehab: 'warning', unknown: 'info' };
 const LEVEL_COLOR = { ok: 'success', warn: 'warning', danger: 'error', critical: 'error', unknown: 'default' };
 
-/** A small line chart of the penalty over the readings this browser has kept. */
-function Sparkline({ history }) {
-  if (history.length < 2) return <Typography variant="caption" color="text.secondary">The chart appears after a couple of readings.</Typography>;
-  const w = 300;
-  const h = 56;
-  const xs = history.map((r) => r.t);
-  const ys = history.map((r) => r.pct);
-  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
-  const [lo, hi] = [Math.min(...ys, 0), Math.max(...ys) || 1];
-  const px = (t) => 4 + ((t - x0) / (x1 - x0 || 1)) * (w - 8);
-  const py = (v) => h - 4 - ((v - lo) / (hi - lo || 1)) * (h - 8);
-  const points = history.map((r) => `${px(r.t).toFixed(1)},${py(r.pct).toFixed(1)}`).join(' ');
+const CHART = { w: 340, h: 170, left: 34, right: 10, top: 10, bottom: 24 };
+const shortTime = (t) => new Date(t * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const spanText = (s) => (s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.max(1, Math.round(s / 60))}m`);
+
+function LegendItem({ swatch, label }) {
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img" aria-label={`Addiction penalty over the last ${history.length} readings, from ${pct1(ys[0])} to ${pct1(ys[ys.length - 1])}`}>
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      {history.map((r) => <circle key={r.t} cx={px(r.t)} cy={py(r.pct)} r="2" fill="currentColor"><title>{`${pct1(r.pct)} at ${new Date(r.t * 1000).toLocaleString()}`}</title></circle>)}
-    </svg>
+    <Stack direction="row" spacing={0.5} alignItems="center">
+      {swatch}
+      <Typography variant="caption" color="text.secondary">{label}</Typography>
+    </Stack>
+  );
+}
+
+/**
+ * The penalty over the readings this browser has kept: a labelled chart (percent up the side, times along the bottom)
+ * with your target, a dotted forecast of natural decay, a marker wherever a rehab happened, and a legend and summary.
+ */
+function PenaltyChart({ history, target, pct, now }) {
+  const theme = useTheme();
+  if (history.length < 2) return <Typography variant="caption" color="text.secondary">The chart appears after a couple of readings.</Typography>;
+  const { w, h, left, right, top, bottom } = CHART;
+  const line = theme.palette.primary.main;
+  const goal = theme.palette.success.main;
+  const decay = theme.palette.warning.main;
+  const rehabColor = theme.palette.info.main;
+  const grid = theme.palette.divider;
+  const text = theme.palette.text.secondary;
+  const forecast = pct == null ? [] : projectDecay({ pct, nowMs: now, targetPct: target, maxDays: 7 });
+  const ts = [...history.map((r) => r.t), ...forecast.map((p) => p.t)];
+  const t0 = Math.min(...ts);
+  const t1 = Math.max(...ts);
+  const peak = Math.max(...history.map((r) => r.pct), ...forecast.map((p) => p.pct), target, 1);
+  const step = peak > 20 ? 10 : peak > 8 ? 5 : peak > 4 ? 2 : 1;
+  const top_ = Math.ceil(peak / step) * step;
+  const px = (t) => left + ((t - t0) / (t1 - t0 || 1)) * (w - left - right);
+  const py = (v) => top + (1 - v / top_) * (h - top - bottom);
+  const ticks = Array.from({ length: top_ / step + 1 }, (_, i) => i * step);
+  const path = (pts) => pts.map((p) => `${px(p.t).toFixed(1)},${py(p.pct).toFixed(1)}`).join(' ');
+  const rehabs = history.filter((r, i) => i > 0 && r.rehabs != null && history[i - 1].rehabs != null && r.rehabs > history[i - 1].rehabs);
+  const nowT = Math.floor(now / 1000);
+  const ys = history.map((r) => r.pct);
+  const first = history[0];
+  const last = history[history.length - 1];
+  const change = last.pct - first.pct;
+  return (
+    <Stack spacing={0.75}>
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={`Addiction penalty from ${pct1(first.pct)} to ${pct1(last.pct)} over ${spanText(last.t - first.t)}`} style={{ display: 'block', fontFamily: 'inherit' }}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={left} x2={w - right} y1={py(v)} y2={py(v)} stroke={grid} strokeWidth="1" />
+            <text x={left - 5} y={py(v) + 3} textAnchor="end" fontSize="9" fill={text}>{v}%</text>
+          </g>
+        ))}
+        <line x1={left} x2={w - right} y1={py(target)} y2={py(target)} stroke={goal} strokeWidth="1.5" strokeDasharray="5 3" />
+        <text x={left + 4} y={py(target) - 3} fontSize="9" fill={goal}>target {target}%</text>
+        {nowT > t0 && nowT < t1 && <line x1={px(nowT)} x2={px(nowT)} y1={top} y2={h - bottom} stroke={text} strokeWidth="1" strokeDasharray="1 3" />}
+        {forecast.length > 1 && <polyline points={path(forecast)} fill="none" stroke={decay} strokeWidth="2" strokeDasharray="2 4" strokeLinecap="round" />}
+        {forecast.slice(1).map((p) => <circle key={p.t} cx={px(p.t)} cy={py(p.pct)} r="2.5" fill={decay}><title>{`${pct1(p.pct)} after the decay at ${shortTime(p.t)} (forecast)`}</title></circle>)}
+        <polyline points={path(history)} fill="none" stroke={line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {history.map((r) => <circle key={r.t} cx={px(r.t)} cy={py(r.pct)} r="2.2" fill={line}><title>{`${pct1(r.pct)} at ${shortTime(r.t)}${r.rehabs != null ? `, ${r.rehabs} rehabs done` : ''}`}</title></circle>)}
+        {rehabs.map((r) => (
+          <rect key={`r${r.t}`} x={px(r.t) - 4} y={py(r.pct) - 4} width="8" height="8" transform={`rotate(45 ${px(r.t)} ${py(r.pct)})`} fill={rehabColor}>
+            <title>{`Rehab: ${pct1(r.pct)} at ${shortTime(r.t)}`}</title>
+          </rect>
+        ))}
+        <text x={left} y={h - 8} fontSize="9" fill={text}>{shortTime(t0)}</text>
+        <text x={w - right} y={h - 8} textAnchor="end" fontSize="9" fill={text}>{shortTime(t1)}</text>
+      </svg>
+      <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1.5}>
+        <LegendItem swatch={<svg width="18" height="8"><line x1="0" x2="18" y1="4" y2="4" stroke={line} strokeWidth="2" /></svg>} label="Your penalty" />
+        <LegendItem swatch={<svg width="18" height="8"><line x1="0" x2="18" y1="4" y2="4" stroke={goal} strokeWidth="1.5" strokeDasharray="5 3" /></svg>} label="Target" />
+        {forecast.length > 1 && <LegendItem swatch={<svg width="18" height="8"><line x1="0" x2="18" y1="4" y2="4" stroke={decay} strokeWidth="2" strokeDasharray="2 4" strokeLinecap="round" /></svg>} label="If you wait (daily decay)" />}
+        {rehabs.length > 0 && <LegendItem swatch={<svg width="10" height="10"><rect x="1.5" y="1.5" width="7" height="7" transform="rotate(45 5 5)" fill={rehabColor} /></svg>} label="Rehab done" />}
+      </Stack>
+      <Typography variant="caption" color="text.secondary">
+        {history.length} readings over {spanText(last.t - first.t)} · low {pct1(Math.min(...ys))} · high {pct1(Math.max(...ys))} · {change === 0 ? 'no change' : `${change > 0 ? 'up' : 'down'} ${pct1(Math.abs(change))}`} since the first
+        {forecast.length > 1 && forecast[forecast.length - 1].pct <= target ? ` · waiting alone reaches ${target}% around ${shortTime(forecast[forecast.length - 1].t)}` : ''}
+      </Typography>
+    </Stack>
   );
 }
 
@@ -261,7 +323,7 @@ export default function AddictionPanel({ onKeySaved }) {
             <Alert severity="info">No addiction penalty is showing on your status icons right now. If you have none, that is the answer; if you do, Torn's wording may differ from what this reads.</Alert>
           )}
 
-          <Sparkline history={history} />
+          <PenaltyChart history={history} target={goal} pct={pct} now={now} />
 
           <Alert severity={SEVERITY[adv.kind]}>{adv.text}</Alert>
 

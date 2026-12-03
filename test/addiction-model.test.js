@@ -117,3 +117,18 @@ test('the plan aims for whichever target is lower', () => {
   assert.equal(effectiveTarget(4, 6), 4);
   assert.equal(effectiveTarget(4, null), 4);
 });
+
+import { projectDecay } from '../src/addiction/model.js';
+
+test('waiting forecast: one decay a day at 03:30 TCT, stopping at the target', () => {
+  const now = Date.UTC(2026, 11, 3, 14, 0); // 14:00 TCT
+  const pts = projectDecay({ pct: 8, nowMs: now, targetPct: 4, maxDays: 7 });
+  assert.equal(pts[0].pct, 8);
+  assert.equal(pts[1].t, Date.UTC(2026, 11, 4, 3, 30) / 1000);
+  assert.ok(pts[1].pct < 8);
+  assert.ok(pts.length >= 3);
+  assert.equal(pts[2].t - pts[1].t, 86400); // exactly a day apart, never two decays in one window
+  assert.ok(pts[pts.length - 1].pct <= 4 || pts.length === 8); // reached the target, or ran out of days
+  assert.deepEqual(projectDecay({ pct: 3, nowMs: now, targetPct: 4 }).length, 1); // already there: no forecast
+  assert.deepEqual(projectDecay({ pct: null, nowMs: now }), []);
+});

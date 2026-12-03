@@ -100,6 +100,23 @@ export function waitPlan({ pct, targetPct = DEFAULT_TARGET_PCT, nowMs }) {
   };
 }
 
+/**
+ * Where the penalty goes if you only wait: one point per daily decay (03:30 TCT), until it reaches the target or `maxDays`
+ * have passed. Returns [{ t (seconds), pct }], starting with the present reading. Used for the dotted line on the chart.
+ */
+export function projectDecay({ pct, nowMs, targetPct = DEFAULT_TARGET_PCT, maxDays = 7 }) {
+  if (pct == null) return [];
+  const out = [{ t: Math.floor(nowMs / 1000), pct }];
+  let ap = apFromPct(pct);
+  const d = nextDecay(nowMs);
+  const first = nowMs + (d.active ? d.msUntilEnd : d.msUntil); // the next decay, then one every day after it
+  for (let i = 0; i < maxDays && pctFromAp(ap) > targetPct; i += 1) {
+    ap = Math.max(0, ap - MODEL.naturalDecayPerDay);
+    out.push({ t: Math.floor((first + i * DAY_MS) / 1000), pct: pctFromAp(ap) });
+  }
+  return out;
+}
+
 /** Plain-language advice from the two plans. */
 export function advice({ pct, targetPct = DEFAULT_TARGET_PCT, wait, rehab }) {
   if (pct == null) return { kind: 'unknown', text: 'No addiction reading yet.' };
@@ -119,7 +136,7 @@ export function level(pct, { warn = 5, danger = 10, critical = 15 } = {}) {
 }
 
 // ---- readings over time ----
-export const HISTORY_MAX = 48;
+export const HISTORY_MAX = 120;
 const SAME_READING_S = 10 * 60;
 
 /** Adds a reading { t, pct, rehabs } to the history, skipping a repeat of the same value within ten minutes. */
