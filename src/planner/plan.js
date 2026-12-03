@@ -5,6 +5,11 @@ import { categoryOf } from './categories.js';
 
 /** The item market's cut when you sell. Flowers and plushies are left out of it (they go to the shop). */
 export const SELL_FEE = 0.05;
+export const SELL_FEES = [
+  { rate: 0, label: 'No fee' },
+  { rate: SELL_FEE, label: '5% (item market)' },
+  { rate: 0.1, label: '10% (listed anonymously)' },
+];
 const FEE_FREE = new Set(['plushie', 'flower']);
 
 

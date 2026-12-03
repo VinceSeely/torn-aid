@@ -256,3 +256,11 @@ test('a flight that runs past the time set aside is reported, not hidden', () =>
   assert.equal(plan.overrun, 16); // 20 + 26 minutes against 30
   assert.equal(plan.minutesLeft, 0);
 });
+
+test('a 10% fee takes ten percent off, and the choices on offer are none, 5% and 10%', async () => {
+  const { SELL_FEES } = await import('../src/planner/plan.js');
+  assert.deepEqual(SELL_FEES.map((f) => f.rate), [0, 0.05, 0.1]);
+  const one = { mex: { stocks: [{ id: 2, name: 'Xan', quantity: 100, cost: 100 }] } };
+  const plan = planRoute({ countries: one, prices: { 2: 200 }, capacity: 10, money: 100000, minutes: 120, tickets: false, types: { 2: 'Drug' }, fee: 0.1 });
+  assert.equal(plan.trips[0].profit, 800); // 10 x (180 - 100)
+});

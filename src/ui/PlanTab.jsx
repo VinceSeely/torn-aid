@@ -7,7 +7,7 @@ import { getTravelDiagnostics } from '../api/travelSetup.js';
 import { readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES, roundTripMinutes } from '../data/flights.js';
-import { groupTrips, planRoute, SELL_FEE } from '../planner/plan.js';
+import { groupTrips, planRoute, SELL_FEES } from '../planner/plan.js';
 import { rehabPlan } from '../addiction/model.js';
 import { makeForecast } from '../stock/forecast.js';
 import { bonusAlreadyCounted, DEFAULT_HOURS, planOverrides } from '../planner/overrides.js';
@@ -46,7 +46,7 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
   const [tickets, setTickets] = useState(() => getSetting('plan_tickets'));
   const [full, setFull] = useState(() => getSetting('plan_full'));
   const [predict, setPredict] = useState(() => getSetting('plan_forecast'));
-  const [fee, setFee] = useState(() => getSetting('plan_fee'));
+  const [fee, setFee] = useState(() => Number(getSetting('plan_fee_rate')) || 0);
   const [fallback, setFallback] = useState(() => getSetting('plan_fallback'));
   const [needRehab, setNeedRehab] = useState(() => getSetting('plan_rehab'));
   const [rehabCost, setRehabCost] = useState(() => String(getSetting('plan_rehab_cost') || ''));
@@ -90,7 +90,7 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
   );
   const plan = useMemo(
     () => (countries && cashN > 0 && minutes > 0
-      ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets, full, forecast, nowS, start, types: types ?? {}, fee: fee ? SELL_FEE : 0, fallback: filtered && fallback ? allCountries : null, rehab: needRehab ? { key: 'swi', cost: rehabCostN } : null })
+      ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets, full, forecast, nowS, start, types: types ?? {}, fee, fallback: filtered && fallback ? allCountries : null, rehab: needRehab ? { key: 'swi', cost: rehabCostN } : null })
       : null),
     [countries, allCountries, types, prices, effective, cashN, minutes, plane, restock, tickets, full, forecast, nowS, start, fee, filtered, fallback, needRehab, rehabCostN],
   );
@@ -197,10 +197,6 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
           control={<Checkbox size="small" checked={needRehab} onChange={(e) => remember('plan_rehab', e.target.checked, setNeedRehab)} />}
           label="Need rehab (Switzerland)"
         />
-        <FormControlLabel
-          control={<Checkbox size="small" checked={fee} onChange={(e) => remember('plan_fee', e.target.checked, setFee)} />}
-          label="Count 5% selling fee (not flowers or plushies)"
-        />
         {filtered && (
           <FormControlLabel
             control={<Checkbox size="small" checked={fallback} onChange={(e) => remember('plan_fallback', e.target.checked, setFallback)} />}
@@ -221,6 +217,10 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
         />
       </Stack>
 
+      <TextField size="small" select label="Selling fee (not flowers or plushies)" value={fee} sx={{ maxWidth: 320 }}
+        onChange={(e) => remember('plan_fee_rate', Number(e.target.value), setFee)}>
+        {SELL_FEES.map((f) => <MenuItem key={f.rate} value={f.rate}>{f.label}</MenuItem>)}
+      </TextField>
       {needRehab && (
         <TextField size="small" label="Rehab cost" value={rehabCost} sx={{ maxWidth: 220 }}
           onChange={(e) => { setRehabCost(e.target.value); setSetting('plan_rehab_cost', Math.max(0, Number(String(e.target.value).replace(/[^\d.]/g, '')) || 0)); }}
@@ -311,7 +311,7 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
             </TableBody>
           </Table>
           <Typography variant="caption" color="text.secondary">
-            An estimate. It sells at Torn's market value,{fee ? ' less the 5% market fee on everything but flowers and plushies,' : ' with no selling fees counted,'} ignores delays, and uses YATA's stock as it is now
+            An estimate. It sells at Torn's market value,{fee ? ` less the ${Math.round(fee * 100)}% selling fee on everything but flowers and plushies,` : ' with no selling fees counted,'} ignores delays, and uses YATA's stock as it is now
             (updated about hourly).{forecast && !full ? ' Each trip is planned against the stock predicted for when it lands, from the history this browser has recorded, so trips may wait at home for a restock; with little history the prediction is cautious.' : ''}{full ? ' Every shelf is taken to be full, so this is the most the route could earn, not what today\'s stock allows.' : restock ? '' : ' Stock bought on one trip is not counted again on the next.'}
             {tickets ? ' Spend includes the ticket there; the way home is taken to be free.' : ''}
           </Typography>
