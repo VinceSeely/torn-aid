@@ -163,9 +163,9 @@ function WorkCard({ work, cf, now }) {
               At the next update your addiction penalty should be about <b>{cf.approx ? '≈ ' : ''}{cf.predicted}</b> (now {cf.official}).
               <Typography variant="caption" display="block">
                 Since then: {Object.keys(cf.drugs).length
-                  ? Object.entries(cf.drugs).map(([d, n]) => `${n} ${drugLabel(d)}`).join(', ') + ` (+${Math.round(cf.ap)} points)`
+                  ? Object.entries(cf.drugs).map(([d, n]) => `${n} ${drugLabel(d)}`).join(', ') + ` (+${Math.round(cf.ap)} addiction points)`
                   : 'no drugs seen'}
-                {cf.rehabs ? `, ${cf.rehabs} rehab (-${Math.round(cf.rehabAP)})` : ''}, and the daily decay (-{cf.decayAP}).
+                {cf.rehabs ? `, ${cf.rehabs} ${cf.rehabs === 1 ? 'rehab' : 'rehabs'} (-${Math.round(cf.rehabAP)} addiction points)` : ''}, and the daily decay (-{cf.decayAP} addiction points). In all {cf.net >= 0 ? '+' : '-'}{Math.abs(Math.round(cf.net))} addiction points, about {Math.abs(cf.net / cf.k).toFixed(1)} company {Math.abs(cf.net / cf.k) === 1 ? 'point' : 'points'} {cf.net >= 0 ? 'worse' : 'better'}.
                 {cf.approx ? ' Approximate: it only counts drugs taken while this was watching, or some could not be placed either side of an update.' : ''}
               </Typography>
             </Alert>
@@ -374,7 +374,7 @@ export default function AddictionPanel({ onKeySaved }) {
               <Typography variant="subtitle2" gutterBottom>Natural decay</Typography>
               <Typography variant="body2">
                 {wait.decayActive ? 'The daily decay window is open now (03:30 to 03:35 TCT).' : <>Next decay in <b>{clock(wait.nextDecayMs)}</b> (03:30 TCT).</>}
-                {' '}Each takes off about {MODEL.naturalDecayPerDay} points{decayDropPct != null ? `, roughly ${pct1(decayDropPct)} at your level` : ''}.
+                {' '}Each takes off about {MODEL.naturalDecayPerDay} addiction points (not work points){decayDropPct != null ? `, roughly ${pct1(decayDropPct)} at your level` : ''}.
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 {wait.decays === 0 ? 'You are already at your target.' : `Waiting alone: ${wait.decays} ${wait.decays === 1 ? 'decay' : 'decays'}, about ${clock(wait.waitMs)} to reach ${pct1(goal)}.`}
@@ -416,7 +416,7 @@ export default function AddictionPanel({ onKeySaved }) {
 
           <Typography variant="caption" color="text.secondary">
             These are estimates. The penalty comes from your status icons; the rehab and decay figures use community
-            numbers (a log curve, 20 points of natural decay a day, a rehab cost per point) that Torn does not publish, so
+            numbers (a log curve, 20 addiction points of natural decay a day, a rehab cost per point) that Torn does not publish, so
             treat them as a guide and let the learned drop correct them. Readings refresh every minute while this tab is open.
           </Typography>
         </Stack>
