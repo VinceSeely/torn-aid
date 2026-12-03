@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Button, Checkbox, FormControlLabel, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead,
+  Alert, Button, Checkbox, Chip, FormControlLabel, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead,
   TableRow, TextField, Typography,
 } from '@mui/material';
 import { getTravelDiagnostics } from '../api/travelSetup.js';
 import { readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
-import { PLANES } from '../data/flights.js';
+import { PLANES, roundTripMinutes } from '../data/flights.js';
 import { groupTrips, planRoute } from '../planner/plan.js';
 import { makeForecast } from '../stock/forecast.js';
 import { DEFAULT_HOURS, planOverrides } from '../planner/overrides.js';
@@ -14,7 +14,8 @@ import ItemImage from './ItemImage.jsx';
 import { tableSx } from './layout.js';
 
 const fmt = (n) => Math.round(n).toLocaleString();
-const money = (n) => `$${fmt(n)}`;
+// A loss reads -$260,000, not $-260,000.
+const money = (n) => (n < 0 ? '-' : '') + '$' + fmt(Math.abs(n));
 
 // "Your perks: 15 + 2" for the carry helper under the Carry field.
 function perkNote(cap) {
@@ -44,6 +45,9 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
   const [tickets, setTickets] = useState(() => getSetting('plan_tickets'));
   const [full, setFull] = useState(() => getSetting('plan_full'));
   const [predict, setPredict] = useState(() => getSetting('plan_forecast'));
+  const [needRehab, setNeedRehab] = useState(() => getSetting('plan_rehab'));
+  const [rehabCost, setRehabCost] = useState(() => String(getSetting('plan_rehab_cost') || ''));
+  const rehabCostN = Math.max(0, Number(String(rehabCost).replace(/[^\d.]/g, '')) || 0);
   // The plan's times are from "now", so now has to keep moving.
   const [nowS, setNowS] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
@@ -59,8 +63,8 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
   // Predicted stock at any landing time, from the recorded history (needs a cycle or a pace to say anything).
   const forecast = useMemo(() => (predict && countries ? makeForecast(countries, history ?? {}, nowS) : null), [predict, countries, history, nowS]);
   const plan = useMemo(
-    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets, full, forecast, nowS }) : null),
-    [countries, prices, effective, cashN, minutes, plane, restock, tickets, full, forecast, nowS],
+    () => (countries && cashN > 0 && minutes > 0 ? planRoute({ countries, prices, capacity: effective, money: cashN, minutes, plane, restock, tickets, full, forecast, nowS, rehab: needRehab ? { key: 'swi', cost: rehabCostN } : null }) : null),
+    [countries, prices, effective, cashN, minutes, plane, restock, tickets, full, forecast, nowS, needRehab, rehabCostN],
   );
   const rows = useMemo(() => (plan ? groupTrips(plan.trips) : []), [plan]);
 
@@ -157,6 +161,10 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
           label="Count ticket costs"
         />
         <FormControlLabel
+          control={<Checkbox size="small" checked={needRehab} onChange={(e) => remember('plan_rehab', e.target.checked, setNeedRehab)} />}
+          label="Need rehab (Switzerland)"
+        />
+        <FormControlLabel
           control={<Checkbox size="small" checked={predict} onChange={(e) => remember('plan_forecast', e.target.checked, setPredict)} />}
           label="Predict stock at landing"
         />
@@ -170,9 +178,23 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
         />
       </Stack>
 
+      {needRehab && (
+        <TextField size="small" label="Rehab cost" value={rehabCost} sx={{ maxWidth: 220 }}
+          onChange={(e) => { setRehabCost(e.target.value); setSetting('plan_rehab_cost', Math.max(0, Number(String(e.target.value).replace(/[^\d.]/g, '')) || 0)); }}
+          helperText="If you know it. Counted as spend on that trip." />
+      )}
+
       {!countries && <Alert severity="info">Stock has not loaded yet.</Alert>}
       {countries && Object.keys(prices).length === 0 && <Alert severity="info">Market prices are needed to plan. Check your Torn API key.</Alert>}
       {countries && cashN === 0 && <Alert severity="info">Enter the cash you have.</Alert>}
+      {plan?.rehab.unmet === 'time' && (
+        <Alert severity="warning">
+          Not enough time for rehab: the Switzerland round trip takes {duration(roundTripMinutes('swi', plane))} by {PLANES[plane].label.toLowerCase()}, and you set aside {duration(minutes)}. The plan below leaves rehab out.
+        </Alert>
+      )}
+      {plan?.rehab.unmet === 'cash' && (
+        <Alert severity="warning">Not enough cash for the Switzerland ticket{rehabCostN ? ' and the rehab cost' : ''}. The plan below leaves rehab out.</Alert>
+      )}
       {plan && plan.trips.length === 0 && (
         <Alert severity="warning">Nothing profitable fits in that time and cash{tickets ? ' once tickets are paid' : ''}. Try more time or cash, or a faster plane.</Alert>
       )}
@@ -198,12 +220,13 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
                 <TableRow key={i}>
                   <TableCell>
                     {r.count > 1 ? `${r.count} × ` : ''}{r.country}
+                    {r.rehab && <Chip size="small" color="info" label="Rehab" sx={{ ml: 0.75 }} />}
                     <Typography variant="caption" display="block" color="primary.main">
                       Leave {clock(r.departAt)} ({inMinutes(r.departAt, nowS)}) · land {clock(r.landAt)}
                       {r.waitMinutes > 0 ? ` · after waiting ${duration(r.waitMinutes)}` : ''}
                     </Typography>
                     <Typography variant="caption" display="block" color="text.secondary">
-                      {r.count > 1 ? 'First trip:' : 'Buy:'}
+                      {r.rehab && r.rehabCost > 0 ? `Rehab ${money(r.rehabCost)}. ` : ''}{r.count > 1 ? 'First trip:' : r.picks.length ? 'Buy:' : r.rehab ? 'Nothing worth buying here.' : 'Buy:'}
                     </Typography>
                     <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ mt: 0.25 }}>
                       {r.picks.map((p) => (

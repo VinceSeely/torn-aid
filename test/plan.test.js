@@ -142,3 +142,52 @@ test('a trip that has to wait for a restock says how long, and the wait counts a
   assert.ok(plan.minutesUsed >= first.waitMinutes + first.minutes);
   assert.ok(plan.minutesUsed <= 4 * 60);
 });
+
+// ---- rehab: the plan has to include a trip to Switzerland ----
+const both = {
+  mex: { stocks: [{ id: 1, name: 'Plush', quantity: 500, cost: 100 }] },
+  swi: { stocks: [{ id: 2, name: 'Watch', quantity: 500, cost: 100 }] },
+};
+const richPrices = { 1: 400, 2: 110 }; // Mexico is very profitable, Switzerland barely
+
+test('a plan for someone who needs rehab starts with the Switzerland trip even though it pays least', () => {
+  const normal = planRoute({ tickets: false, countries: both, prices: richPrices, capacity: 10, money: 1e6, minutes: 12 * 60 });
+  assert.ok(normal.trips.every((t) => t.key !== 'swi')); // left alone it never goes
+  const plan = planRoute({ tickets: false, countries: both, prices: richPrices, capacity: 10, money: 1e6, minutes: 12 * 60, rehab: { key: 'swi', cost: 0 }, nowS: 1_700_000_000 });
+  assert.equal(plan.trips[0].key, 'swi');
+  assert.equal(plan.trips[0].rehab, true);
+  assert.equal(plan.trips[0].departAt, 1_700_000_000); // straight away
+  assert.deepEqual([plan.rehab.requested, plan.rehab.done, plan.rehab.unmet], [true, true, null]);
+  assert.ok(plan.trips.length > 1); // and the rest of the time is still used
+  assert.ok(plan.minutesUsed <= 12 * 60);
+});
+
+test('the rehab cost and the ticket come out of cash and profit, and the visit can lose money', () => {
+  const plan = planRoute({ countries: both, prices: { 1: 400, 2: 100 }, capacity: 10, money: 1e6, minutes: 6 * 60, rehab: { key: 'swi', cost: 50_000 } });
+  const trip = plan.trips[0];
+  assert.equal(trip.rehabCost, 50_000);
+  assert.equal(trip.ticket, 27_000); // Switzerland, standard
+  assert.equal(trip.profit, -77_000); // nothing to earn from Watch at cost price: just the ticket and the rehab
+  assert.equal(trip.spend, 77_000);
+  assert.equal(trip.moneyAfter, 1e6 - 77_000);
+});
+
+test('with too little time or cash it says so and plans the rest without it', () => {
+  // Switzerland is 350 minutes round trip on a standard airliner
+  const noTime = planRoute({ tickets: false, countries: both, prices: richPrices, capacity: 10, money: 1e6, minutes: 200, rehab: { key: 'swi', cost: 0 } });
+  assert.equal(noTime.rehab.unmet, 'time');
+  assert.equal(noTime.rehab.done, false);
+  assert.ok(noTime.trips.length > 0 && noTime.trips.every((t) => t.key !== 'swi'));
+  const noCash = planRoute({ countries: both, prices: richPrices, capacity: 10, money: 20_000, minutes: 12 * 60, rehab: { key: 'swi', cost: 0 } });
+  assert.equal(noCash.rehab.unmet, 'cash'); // the ticket alone is 27,000
+  assert.ok(noCash.trips.every((t) => t.key !== 'swi'));
+});
+
+test('without rehab the result reports it was not asked for, and a rehab trip is never folded into a group', () => {
+  assert.deepEqual(planRoute({ tickets: false, countries: both, prices: richPrices, capacity: 10, money: 1e6, minutes: 60 }).rehab, { requested: false, done: false, unmet: null });
+  const rows = groupTrips([
+    { key: 'swi', rehab: true, minutes: 350, spend: 1, profit: 1, moneyAfter: 1, returnAt: 1 },
+    { key: 'swi', rehab: false, minutes: 350, spend: 1, profit: 1, moneyAfter: 1, returnAt: 2 },
+  ]);
+  assert.equal(rows.length, 2);
+});
