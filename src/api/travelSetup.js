@@ -2,10 +2,10 @@
 // times. Private jet comes with enough shares in the stock whose benefit is private jet access (Wind Lines Travel);
 // an airstrip comes with a private island that has the airstrip modification. Business class can always be bought,
 // so it is never assumed: pick it yourself if you want it.
-import { cached, getJson } from '../core/gm.js';
+import { cached, setStored, getJson } from '../core/gm.js';
 import { assertNoTornError } from './torn.js';
 
-const TTL_MS = 6 * 60 * 60 * 1000;
+const TTL_MS = 30 * 60 * 1000; // perks and properties change (a new faction perk), so this is looked at again every half hour
 
 const entries = (x) => (Array.isArray(x) ? x.map((v, i) => [String(v?.stock_id ?? i), v]) : Object.entries(x ?? {}));
 
@@ -138,7 +138,8 @@ export function travelSetup({ shares, jetStock, airstrip, perkAirstrip = null, p
 }
 
 /** Looks it all up. Each part fails on its own, so a key that cannot read properties still gets the stock check. */
-export function getTravelSetup(apiKey) {
+export function getTravelSetup(apiKey, { force = false } = {}) {
+  if (force) setStored('travel_setup_v2', null); // look again now, not at the next half hour
   return cached('travel_setup_v2', TTL_MS, async () => {
     if (!apiKey) throw new Error('Add your Torn API key to detect your travel setup');
     const key = encodeURIComponent(apiKey);

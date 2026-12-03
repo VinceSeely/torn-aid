@@ -110,6 +110,11 @@ export default function FlightPanel({ onKeySaved }) {
     return () => { alive = false; clearInterval(timer); };
   }, [apiKey]);
 
+  const refreshSetup = async () => {
+    const fresh = await getTravelSetup(apiKey, { force: true });
+    setTravel(fresh);
+  };
+
   const plane = planeSetting === 'auto' ? travel?.setup?.best ?? 'standard' : planeSetting;
   const history = useMemo(() => getStockHistory(), [data, historyTick]);
   const meds = prices?.meds ?? NO_PRICES;
@@ -234,7 +239,7 @@ export default function FlightPanel({ onKeySaved }) {
 
       {mode === 'plan' && (
         <PlanTab countries={planCountries} allCountries={unfilteredCountries} types={itemTypes} travelStatus={flying} prices={marketPrices} plane={plane} planeSetting={planeSetting} onPlaneSetting={choosePlane}
-          setup={travel} capacity={capacity} onCapacity={chooseCapacity} history={history} capacitySource={capacitySource} pageCapacity={pageCapacity} autoCapacity={autoCapacity} onResetCapacity={resetCapacity}
+          setup={travel} capacity={capacity} onCapacity={chooseCapacity} history={history} capacitySource={capacitySource} pageCapacity={pageCapacity} autoCapacity={autoCapacity} onResetCapacity={resetCapacity} onRefreshSetup={refreshSetup}
           bonus={bonus} onBonus={chooseBonus} useBonus={useBonus} onUseBonus={chooseUseBonus} cash={cash} onCash={chooseCash} onSelectItem={setSelected} />
       )}
 

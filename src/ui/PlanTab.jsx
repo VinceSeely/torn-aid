@@ -39,7 +39,7 @@ function duration(minutes) {
  * Plan flights from the cash and time you have: which countries, in which order, and what to buy.
  * `plane` is the plane actually used (the detected one when the setting is Auto); `planeSetting` is what the player chose.
  */
-export default function PlanTab({ countries, allCountries, types, travelStatus, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash, pageCapacity, autoCapacity, onResetCapacity, history }) {
+export default function PlanTab({ countries, allCountries, types, travelStatus, prices, plane, planeSetting, onPlaneSetting, setup, capacity, onCapacity, capacitySource, bonus, onBonus, useBonus, onUseBonus, onSelectItem, cash, onCash, pageCapacity, autoCapacity, onResetCapacity, onRefreshSetup, history }) {
   const pageMoney = useMemo(() => readPageMoney(), []);
   const [hours, setHours] = useState(() => String(getSetting('plan_hours')));
   const [restock, setRestock] = useState(() => getSetting('plan_restock'));
@@ -115,6 +115,7 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
   const resetAll = () => overrides.forEach((o) => resetters[o.key]());
 
   const detected = setup?.setup;
+  const perkTotal = setup?.setup?.capacity?.total ?? null; // base + every travel-item perk, from your key
   const autoLabel = `Auto (${PLANES[detected?.best ?? 'standard'].label.split(' (')[0]})`;
 
   return (
@@ -137,6 +138,11 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
           helperText={{ page: 'From the travel page', perks: perkNote(setup?.setup?.capacity), 'page-last': 'Travel page, last seen', you: 'Set by you', assumed: 'Assumed base: set yours' }[capacitySource]}
           error={capacitySource === 'assumed'} />
       </Stack>
+      {perkTotal != null && capacitySource !== 'perks' && perkTotal !== capacity && (
+        <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => onCapacity(perkTotal)}>Use {perkTotal}</Button>}>
+          Your perks add up to {perkTotal}, but {capacity} is being used ({capacitySource === 'you' ? 'set by you' : 'from the travel page'}).
+        </Alert>
+      )}
       {capacitySource === 'you' && pageCapacity && pageCapacity !== capacity && (
         <Typography variant="caption" color="text.secondary">
           The travel page says {pageCapacity}; your {capacity} is being used. <Button size="small" onClick={onResetCapacity} sx={{ textTransform: 'none' }}>Use {pageCapacity}</Button>
@@ -179,7 +185,7 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
       )}
       <Button size="small" onClick={async () => {
         setDiagnostics(['Checking…']);
-        try { setDiagnostics(await getTravelDiagnostics(getSetting('api_key'))); } catch (err) { setDiagnostics([err.message]); }
+        try { onRefreshSetup?.().catch(() => {}); setDiagnostics(await getTravelDiagnostics(getSetting('api_key'))); } catch (err) { setDiagnostics([err.message]); }
       }}>Check my travel data</Button>
       {diagnostics && (
         <Paper variant="outlined" sx={{ p: 1 }}>
