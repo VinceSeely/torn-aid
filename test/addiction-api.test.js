@@ -26,10 +26,10 @@ test('Torn error replies are surfaced with their code', () => {
 
 test('rehabs, xanax, overdoses and drugs used are read from the drug stats', () => {
   const nested = { personalstats: { drugs: { rehabilitations: { amount: 23, fee: 5000000 }, xanax: 1500, overdoses: 4, total: 1700 } } };
-  assert.deepEqual(parseDrugStats(nested), { rehabs: 23, xanax: 1500, overdoses: 4, total: 1700 });
+  assert.deepEqual(parseDrugStats(nested), { rehabs: 23, xanax: 1500, overdoses: 4, total: 1700, counts: { cannabis: null, ecstasy: null, ketamine: null, lsd: null, opium: null, pcp: null, shrooms: null, speed: null, vicodin: null, xanax: 1500 } });
   const flat = { personalstats: { rehabilitations: 7, xanax: { amount: 12 } } };
-  assert.deepEqual(parseDrugStats(flat), { rehabs: 7, xanax: 12, overdoses: null, total: null });
-  assert.deepEqual(parseDrugStats({}), { rehabs: null, xanax: null, overdoses: null, total: null });
+  assert.deepEqual(parseDrugStats(flat), { rehabs: 7, xanax: 12, overdoses: null, total: null, counts: { cannabis: null, ecstasy: null, ketamine: null, lsd: null, opium: null, pcp: null, shrooms: null, speed: null, vicodin: null, xanax: 12 } });
+  assert.deepEqual(parseDrugStats({}), { rehabs: null, xanax: null, overdoses: null, total: null, counts: { cannabis: null, ecstasy: null, ketamine: null, lsd: null, opium: null, pcp: null, shrooms: null, speed: null, vicodin: null, xanax: null } });
 });
 
 test('cooldowns are seconds, zero when ready and null when missing', () => {

@@ -28,6 +28,7 @@ const DEFAULTS = {
   rehab_cost_each: 250000, // what you spend per rehab; it also sets how many points one rehab removes
   addiction_learned_drop: null, // points one rehab took off, learned from your own readings
   addiction_history: [], // recent penalty readings [{ t, pct, rehabs }]
+  work_track: null, // what the company addiction forecast has seen so far (drug counts and windows since the last update)
   addiction_snapshot: null, // the latest reading, for the route planner's rehab hint
   plan_rehab: false, // the plan must include a rehab trip to Switzerland
   plan_rehab_cost: 0, // what rehab costs, if you know it

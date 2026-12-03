@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Chip, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { getAddiction } from '../api/addiction.js';
+import { getWork, partLabel } from '../api/work.js';
+import { COMPANY, forecast as companyForecast, newTrack, nextBoundary, observe as observeWork } from '../addiction/company.js';
 import { getSetting, setSetting, defaultOf } from '../core/settings.js';
 import {
   advice, apFromPct, learnDrop, level, MODEL, pctFromAp, pushReading, rehabPlan, waitPlan,
@@ -46,6 +48,67 @@ function Sparkline({ history }) {
   );
 }
 
+const DRUG_LABEL = { lsd: 'LSD', pcp: 'PCP' };
+const drugLabel = (d) => DRUG_LABEL[d] ?? d.charAt(0).toUpperCase() + d.slice(1);
+const signed = (n) => (n > 0 ? '+' : n < 0 ? '-' : '') + Math.abs(n).toLocaleString();
+
+/**
+ * Work performance: how addiction (and everything else) adds up to your effectiveness at work, and what the addiction
+ * part should be at the next company update. The parts are listed as Torn sends them.
+ */
+function WorkCard({ work, cf, now }) {
+  const e = work?.employee;
+  const untilUpdate = nextBoundary(now) - now; // the company update is at 16:00 TCT every day
+  return (
+    <Paper variant="outlined" sx={{ p: 1.25 }}>
+      <Typography variant="subtitle2" gutterBottom>Work performance</Typography>
+      {!work && <Typography variant="body2" color="text.secondary">Loading your company record…</Typography>}
+      {work && !e && (
+        <Typography variant="body2" color="text.secondary">
+          {work.reason === 'denied' ? 'Your key cannot read your company (it needs Limited access).'
+            : work.reason === 'none' ? 'No company record found for you. You may not work in a company, or your key may not see it.'
+              : `Your company record could not be read${work.message ? ` (${work.message})` : ''}.`}
+        </Typography>
+      )}
+      {e && (
+        <>
+          <Typography variant="body2">
+            {e.position ?? 'Employee'}{e.days != null ? `, ${e.days} days in the company` : ''}.
+            {e.total != null && <> Effectiveness <b>{e.total}</b>.</>}
+          </Typography>
+          {Object.keys(e.effectiveness).length > 0 && (
+            <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" sx={{ my: 0.75 }}>
+              {Object.entries(e.effectiveness).filter(([k]) => k !== 'total').map(([k, v]) => (
+                <Chip key={k} size="small" variant={k === 'addiction' ? 'filled' : 'outlined'} color={k === 'addiction' && v < 0 ? 'warning' : 'default'} label={`${partLabel(k)} ${signed(v)}`} />
+              ))}
+            </Stack>
+          )}
+          <Typography variant="body2" color="text.secondary">
+            The company figures refresh once a day, at 16:00 TCT (in {clock(untilUpdate)}).
+            {' '}Addiction costs you about one point for every {COMPANY.apPerPoint} addiction points.
+          </Typography>
+          {cf ? (
+            <Alert severity={cf.predicted < cf.official ? 'warning' : 'success'} icon={false} sx={{ mt: 1 }}>
+              At the next update your addiction penalty should be about <b>{cf.approx ? '≈ ' : ''}{cf.predicted}</b> (now {cf.official}).
+              <Typography variant="caption" display="block">
+                Since then: {Object.keys(cf.drugs).length
+                  ? Object.entries(cf.drugs).map(([d, n]) => `${n} ${drugLabel(d)}`).join(', ') + ` (+${Math.round(cf.ap)} points)`
+                  : 'no drugs seen'}
+                {cf.rehabs ? `, ${cf.rehabs} rehab (-${Math.round(cf.rehabAP)})` : ''}, and the daily decay (-{cf.decayAP}).
+                {cf.approx ? ' Approximate: it only counts drugs taken while this was watching, or some could not be placed either side of an update.' : ''}
+              </Typography>
+            </Alert>
+          ) : (
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.75 }}>
+              The forecast starts once an official figure has been seen after a company update.
+            </Typography>
+          )}
+        </>
+      )}
+    </Paper>
+  );
+}
+
 /** A number setting with a ↺ that appears only when it differs from its default. */
 function NumberSetting({ label, value, name, onChange, help, step = 1 }) {
   const def = defaultOf(name);
@@ -75,6 +138,8 @@ export default function AddictionPanel({ onKeySaved }) {
   const [target, setTarget] = useState(() => Number(getSetting('addiction_target')));
   const [cost, setCost] = useState(() => Number(getSetting('rehab_cost_each')));
   const [sent, setSent] = useState(false); // the plan's rehab box was filled from here
+  const [work, setWork] = useState(null); // your company record, or why there is none
+  const [track, setTrack] = useState(() => getSetting('work_track') ?? newTrack());
 
   const load = useCallback(async () => {
     if (!getSetting('api_key')) return;
@@ -97,6 +162,23 @@ export default function AddictionPanel({ onKeySaved }) {
         }
         // The route planner reads this to suggest a rehab cost.
         setSetting('addiction_snapshot', { pct: res.pct, rehabs: res.rehabs, at: reading.t });
+      }
+      // Work performance: your company record, then the forecast tracker, which wants this reading's drug counts too.
+      try {
+        const w = await getWork(getSetting('api_key'));
+        setWork(w);
+        const points = w.employee?.effectiveness?.addiction;
+        const nowMs = Date.now();
+        const next = observeWork(
+          getSetting('work_track') ?? newTrack(),
+          { t: nowMs, counts: res.counts, rehabs: res.rehabs },
+          points == null ? null : { points, at: nowMs },
+          Number(getSetting('rehab_cost_each')),
+        );
+        setTrack(next);
+        setSetting('work_track', next);
+      } catch (err) {
+        setWork({ employee: null, reason: 'error', message: err.message });
       }
     } catch (err) {
       setError(err.message);
@@ -122,6 +204,7 @@ export default function AddictionPanel({ onKeySaved }) {
   const adv = advice({ pct, targetPct: target, wait: wait ?? { decays: 0 }, rehab });
   const band = level(pct);
   const sinceFetch = fetchedAt ? Math.max(0, (now - fetchedAt) / 1000) : 0;
+  const cf = useMemo(() => companyForecast(track, now), [track, now]);
   const decayDropPct = pct == null ? null : pct - pctFromAp(apFromPct(pct) - MODEL.naturalDecayPerDay);
 
   function saveTarget(v) {
@@ -205,6 +288,8 @@ export default function AddictionPanel({ onKeySaved }) {
               </Typography>
             </Paper>
           )}
+
+          <WorkCard work={work} cf={cf} now={now} />
 
           <Paper variant="outlined" sx={{ p: 1.25 }}>
             <Typography variant="subtitle2" gutterBottom>Cooldowns</Typography>

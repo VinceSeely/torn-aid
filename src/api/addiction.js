@@ -28,11 +28,17 @@ const countOf = (v) => {
   return Number.isFinite(Number(n)) && n !== null && n !== '' ? Number(n) : null;
 };
 
-/** { rehabs, xanax, overdoses, total } from `personalstats?cat=drugs`. Each is null when not given. */
+const DRUG_NAMES = ['cannabis', 'ecstasy', 'ketamine', 'lsd', 'opium', 'pcp', 'shrooms', 'speed', 'vicodin', 'xanax'];
+
+/**
+ * { rehabs, xanax, overdoses, total, counts } from `personalstats?cat=drugs`. Each is null when not given; `counts` has
+ * the total taken of every drug, which is what the company forecast watches for changes.
+ */
 export function parseDrugStats(payload) {
   assertNoTornError(payload);
   const d = payload?.personalstats?.drugs ?? payload?.personalstats ?? {};
-  return { rehabs: countOf(d.rehabilitations), xanax: countOf(d.xanax), overdoses: countOf(d.overdoses), total: countOf(d.total) };
+  const counts = Object.fromEntries(DRUG_NAMES.map((n) => [n, countOf(d[n])]));
+  return { rehabs: countOf(d.rehabilitations), xanax: countOf(d.xanax), overdoses: countOf(d.overdoses), total: countOf(d.total), counts };
 }
 
 /** Cooldown seconds { drug, booster, medical } from `cooldowns`. Each is 0 when ready, null when not given. */
