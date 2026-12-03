@@ -17,3 +17,9 @@ test('rejects payloads without a stocks object', () => {
   assert.throws(() => parseForeignStock({}), /Unexpected YATA payload/);
   assert.throws(() => parseForeignStock({ stocks: null }), /Unexpected YATA payload/);
 });
+
+test('item names that arrive as objects are turned into text, so they can never crash the screen', () => {
+  const out = parseForeignStock({ stocks: { mex: { update: 1, stocks: [{ id: 1, name: { id: 1, name: 'Plush' }, quantity: 5, cost: 10 }, { id: 2, name: { id: 2 }, quantity: 1, cost: 1 }, { id: 3, name: 'Dahlia', quantity: 1, cost: 1 }] }, cay: { update: 0, stocks: [] } } });
+  assert.deepEqual(out.mex.stocks.map((s) => s.name), ['Plush', 'Item 2', 'Dahlia']);
+  assert.deepEqual(out.cay.stocks, []);
+});

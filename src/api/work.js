@@ -52,7 +52,7 @@ export function partLabel(key) {
  *                                   the list), or 'error' with `message`
  */
 export function getWork(apiKey) {
-  return cached('work_v1', TTL_MS, async () => {
+  return cached('work_v2', TTL_MS, async () => { // v2: v1 copies could hold a position that was an object
     const who = parseWho(await tornV2Get('/user/basic', apiKey));
     if (!who) return { employee: null, reason: 'error', message: 'Torn did not say who this key belongs to' };
     try {

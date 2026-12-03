@@ -3,6 +3,7 @@
 // which returns { stocks: { <country_key>: { update, stocks: [{ id, name, quantity, cost }] } }, timestamp }.
 // The server caches this payload for one hour, so polling faster gains nothing.
 import { cached, getJson, getStored, setStored } from '../core/gm.js';
+import { toText } from '../core/text.js';
 import { mergeHistory, recordObservations } from '../stock/history.js';
 
 export const YATA_EXPORT_URL = 'https://yata.yt/api/v1/travel/export/';
@@ -13,7 +14,13 @@ export function parseForeignStock(payload) {
   if (!payload || typeof payload.stocks !== 'object' || payload.stocks === null) {
     throw new Error('Unexpected YATA payload');
   }
-  return payload.stocks;
+  // Item names are drawn on screen, so make sure each one is text (an object would crash the widget when drawn).
+  return Object.fromEntries(
+    Object.entries(payload.stocks).map(([key, c]) => [
+      key,
+      c && Array.isArray(c.stocks) ? { ...c, stocks: c.stocks.map((s) => ({ ...s, name: toText(s?.name) ?? `Item ${s?.id}` })) } : c,
+    ]),
+  );
 }
 
 const HISTORY_KEY = 'stock_history_v1';

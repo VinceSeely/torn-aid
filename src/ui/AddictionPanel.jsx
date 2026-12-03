@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Chip, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { getAddiction } from '../api/addiction.js';
 import { getWork, partLabel } from '../api/work.js';
+import { toNumber, toText } from '../core/text.js';
 import { COMPANY, forecast as companyForecast, newTrack, nextBoundary, observe as observeWork } from '../addiction/company.js';
 import { getSetting, setSetting, defaultOf } from '../core/settings.js';
 import {
@@ -57,7 +58,15 @@ const signed = (n) => (n > 0 ? '+' : n < 0 ? '-' : '') + Math.abs(n).toLocaleStr
  * part should be at the next company update. The parts are listed as Torn sends them.
  */
 function WorkCard({ work, cf, now }) {
-  const e = work?.employee;
+  const raw = work?.employee;
+  // Check again at draw time: a record that was saved by an older version, or that has an odd shape, must never reach the
+  // screen as an object (that makes React throw, and the widget vanishes).
+  const e = raw ? {
+    position: toText(raw.position),
+    days: toNumber(raw.days),
+    total: toNumber(raw.total),
+    effectiveness: Object.fromEntries(Object.entries(raw.effectiveness ?? {}).map(([k, v]) => [k, toNumber(v)]).filter(([, v]) => v !== null)),
+  } : null;
   const untilUpdate = nextBoundary(now) - now; // the company update is at 16:00 TCT every day
   return (
     <Paper variant="outlined" sx={{ p: 1.25 }}>
@@ -67,7 +76,7 @@ function WorkCard({ work, cf, now }) {
         <Typography variant="body2" color="text.secondary">
           {work.reason === 'denied' ? 'Your key cannot read your company (it needs Limited access).'
             : work.reason === 'none' ? 'No company record found for you. You may not work in a company, or your key may not see it.'
-              : `Your company record could not be read${work.message ? ` (${work.message})` : ''}.`}
+              : `Your company record could not be read${toText(work.message) ? ` (${toText(work.message)})` : ''}.`}
         </Typography>
       )}
       {e && (
