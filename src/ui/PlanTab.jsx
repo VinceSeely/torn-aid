@@ -7,7 +7,7 @@ import { getTravelDiagnostics } from '../api/travelSetup.js';
 import { readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES, roundTripMinutes } from '../data/flights.js';
-import { groupTrips, planRoute, SELL_FEES } from '../planner/plan.js';
+import { groupTrips, planRoute, sellFee } from '../planner/plan.js';
 import { rehabPlan } from '../addiction/model.js';
 import { makeForecast } from '../stock/forecast.js';
 import { bonusAlreadyCounted, DEFAULT_HOURS, planOverrides } from '../planner/overrides.js';
@@ -46,7 +46,9 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
   const [tickets, setTickets] = useState(() => getSetting('plan_tickets'));
   const [full, setFull] = useState(() => getSetting('plan_full'));
   const [predict, setPredict] = useState(() => getSetting('plan_forecast'));
-  const [fee, setFee] = useState(() => Number(getSetting('plan_fee_rate')) || 0);
+  const [feeMarket, setFeeMarket] = useState(() => getSetting('plan_fee_market'));
+  const [feeAnon, setFeeAnon] = useState(() => getSetting('plan_fee_anon'));
+  const fee = sellFee({ market: feeMarket, anon: feeAnon });
   const [fallback, setFallback] = useState(() => getSetting('plan_fallback'));
   const [needRehab, setNeedRehab] = useState(() => getSetting('plan_rehab'));
   const [rehabCost, setRehabCost] = useState(() => String(getSetting('plan_rehab_cost') || ''));
@@ -217,10 +219,17 @@ export default function PlanTab({ countries, allCountries, types, travelStatus, 
         />
       </Stack>
 
-      <TextField size="small" select label="Selling fee (not flowers or plushies)" value={fee} sx={{ maxWidth: 320 }}
-        onChange={(e) => remember('plan_fee_rate', Number(e.target.value), setFee)}>
-        {SELL_FEES.map((f) => <MenuItem key={f.rate} value={f.rate}>{f.label}</MenuItem>)}
-      </TextField>
+      <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center">
+        <Typography variant="caption" color="text.secondary" sx={{ mr: 1 }}>Selling fees (not flowers or plushies):</Typography>
+        <FormControlLabel
+          control={<Checkbox size="small" checked={feeMarket} onChange={(e) => remember('plan_fee_market', e.target.checked, setFeeMarket)} />}
+          label="5% market"
+        />
+        <FormControlLabel
+          control={<Checkbox size="small" checked={feeAnon} onChange={(e) => remember('plan_fee_anon', e.target.checked, setFeeAnon)} />}
+          label="10% anonymous"
+        />
+      </Stack>
       {needRehab && (
         <TextField size="small" label="Rehab cost" value={rehabCost} sx={{ maxWidth: 220 }}
           onChange={(e) => { setRehabCost(e.target.value); setSetting('plan_rehab_cost', Math.max(0, Number(String(e.target.value).replace(/[^\d.]/g, '')) || 0)); }}

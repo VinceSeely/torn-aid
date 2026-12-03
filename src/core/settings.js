@@ -36,7 +36,8 @@ const DEFAULTS = {
   plan_forecast: true, // plan against the stock predicted at landing time, not today's shelf
   plan_tickets: true, // count ticket costs in plans
   wait_limit_min: 15, // time abroad above which medical supplies are worth bringing
-  plan_fee_rate: 0.05, // the selling fee taken off everything but flowers and plushies: 0, 0.05 (market) or 0.1 (listed anonymously)
+  plan_fee_market: true, // take the item market's 5% off everything but flowers and plushies
+  plan_fee_anon: false, // and a further 10% if you list anonymously (the two add up)
   plan_fallback: true, // when the chosen categories run short, fill the rest of the carry with the best of the others
   plan_restock: false, // assume stock refills between trips
   position: null, // { left, bottom } px from the window's left and bottom edges after the widget is dragged

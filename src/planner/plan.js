@@ -5,11 +5,9 @@ import { categoryOf } from './categories.js';
 
 /** The item market's cut when you sell. Flowers and plushies are left out of it (they go to the shop). */
 export const SELL_FEE = 0.05;
-export const SELL_FEES = [
-  { rate: 0, label: 'No fee' },
-  { rate: SELL_FEE, label: '5% (item market)' },
-  { rate: 0.1, label: '10% (listed anonymously)' },
-];
+export const ANON_FEE = 0.1; // listing anonymously costs a further 10%
+/** The total cut taken off a sale: the market's 5% and/or the anonymous listing's 10%, which add up (15% with both). */
+export const sellFee = ({ market = false, anon = false } = {}) => (market ? SELL_FEE : 0) + (anon ? ANON_FEE : 0);
 const FEE_FREE = new Set(['plushie', 'flower']);
 
 
