@@ -116,3 +116,9 @@ export function forecast(track, nowMs, k = COMPANY.apPerPoint) {
     ap, rehabAP, rehabs, decayAP, net, drugs, nextAt, approx, k,
   };
 }
+
+/** Rough addiction points behind a company addiction figure (a guess: it uses the community points-per-company-point). */
+export const apFromCompanyPoints = (points, k = COMPANY.apPerPoint) => Math.round(Math.abs(Number(points) || 0) * k);
+
+/** Addiction points under which the battle-stat penalty is zero. */
+export const PENALTY_STARTS_AT_AP = MODEL.baseMultiplier;

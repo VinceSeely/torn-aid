@@ -97,3 +97,12 @@ test('a tracker saved with the old 16:00 update time is dropped, not mixed into 
   const current = { seen: null, windows: [{ start: day(3, 18), ap: 0, rehabAP: 0, drugs: {}, rehabs: 0, approx: false }], official: { b: day(3, 18), p: 10 } };
   assert.equal(onThisSchedule(current), current);
 });
+
+import { apFromCompanyPoints, PENALTY_STARTS_AT_AP } from '../src/addiction/company.js';
+
+test('a company addiction figure gives a rough points count, compared with where the penalty starts', () => {
+  assert.equal(apFromCompanyPoints(-4), 140);
+  assert.equal(apFromCompanyPoints(null), 0);
+  assert.ok(apFromCompanyPoints(-4) < PENALTY_STARTS_AT_AP);
+  assert.ok(apFromCompanyPoints(-7) > PENALTY_STARTS_AT_AP);
+});

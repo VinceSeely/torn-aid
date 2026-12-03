@@ -3,7 +3,7 @@ import { Alert, Button, Chip, CircularProgress, IconButton, InputAdornment, Pape
 import { getAddiction, getAddictionDiagnostics } from '../api/addiction.js';
 import { getWork, partLabel } from '../api/work.js';
 import { toNumber, toText } from '../core/text.js';
-import { COMPANY, forecast as companyForecast, newTrack, nextBoundary, observe as observeWork } from '../addiction/company.js';
+import { apFromCompanyPoints, COMPANY, PENALTY_STARTS_AT_AP, forecast as companyForecast, newTrack, nextBoundary, observe as observeWork } from '../addiction/company.js';
 import { getSetting, setSetting, defaultOf } from '../core/settings.js';
 import {
   advice, apFromPct, effectiveTarget, learnDrop, level, MODEL, pctFromAp, projectDecay, pushReading, rehabPlan, waitPlan, workTargetPct,
@@ -321,7 +321,12 @@ export default function AddictionPanel({ onKeySaved }) {
             </Stack>
           </Stack>
           {pct == null && (
-            <Alert severity="info">No addiction penalty is showing on your status icons right now. If you have none, that is the answer; if you do, Torn's wording may differ from what this reads.</Alert>
+            <Alert severity="info">
+              No addiction penalty is showing on your status icons right now. If you have none, that is the answer; if you do, Torn's wording may differ from what this reads.
+              {workPoints != null && (apFromCompanyPoints(workPoints) < PENALTY_STARTS_AT_AP
+                ? ` Your company page shows addiction ${Math.round(workPoints)} (roughly ${apFromCompanyPoints(workPoints)} points at about ${COMPANY.apPerPoint} a point, as of the last update), under the ~${PENALTY_STARTS_AT_AP} where the battle-stat penalty starts, so no penalty is expected.`
+                : ` Your company page shows addiction ${Math.round(workPoints)} (roughly ${apFromCompanyPoints(workPoints)} points), which is above the ~${PENALTY_STARTS_AT_AP} where the penalty starts, so there may be one this cannot see. Run Check what Torn sends and share the lines.`)}
+            </Alert>
           )}
 
           <PenaltyChart history={history} target={goal} pct={pct} now={now} />
