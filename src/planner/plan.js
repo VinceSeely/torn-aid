@@ -1,6 +1,12 @@
 // Flight route planning from the money and time the player has. Pure.
 import { COUNTRIES } from '../data/countries.js';
 import { roundTripMinutes, ticketCost } from '../data/flights.js';
+import { categoryOf } from './categories.js';
+
+/** The item market's cut when you sell. Flowers and plushies are left out of it (they go to the shop). */
+export const SELL_FEE = 0.05;
+const FEE_FREE = new Set(['plushie', 'flower']);
+
 
 /**
  * The best basket to bring back from one country: maximise profit with at most `capacity` items, spending at most
@@ -56,15 +62,26 @@ const WAIT_STEP_MIN = 15; // how finely departure delays are tried when a foreca
  * on earlier trips is taken off what the forecast says. Unless `restock` is true, stock bought on one trip is gone for the next trip to the same country, because YATA
  * only tells us the stock now, not when it refills.
  * countries: YATA's { key: { stocks: [{ id, name, quantity, cost }] } }; prices: { itemId: marketValue }.
+ * `fallback` is the same map without the category filter: when the chosen categories cannot fill the carry, the room left
+ * is filled with the best of the rest (only ever at a profit, so never a loss). `fee` (for example SELL_FEE) is taken off
+ * what everything but flowers and plushies sells for, using `types` ({ itemId: type }).
+ * `start` says the player is already travelling: { phase: 'outbound' | 'return' | 'abroad', key, arriveAt (seconds) }.
+ * Outbound means on the way to `key` (the first trip is that one, already paid for, and shopping starts when it lands),
+ * abroad means already in `key`, and return means flying home (nothing to buy; the plan starts when they land).
  */
-export function planRoute({ countries, prices, capacity, money, minutes, plane = 'standard', restock = false, tickets = true, full = false, forecast = null, rehab = null, nowS = Math.floor(Date.now() / 1000) }) {
+export function planRoute({ countries, prices, capacity, money, minutes, plane = 'standard', restock = false, tickets = true, full = false, forecast = null, rehab = null, fallback = null, types = {}, fee = 0, start = null, nowS = Math.floor(Date.now() / 1000) }) {
+  const preferred = {}; // preferred[country] = Set of item ids from the chosen categories
+  for (const [key, c] of Object.entries(countries ?? {})) preferred[key] = new Set((c.stocks ?? []).map((s) => s.id));
+  const universe = fallback ?? countries ?? {};
   const left = {}; // remaining stock: left[country][itemId] = quantity
-  for (const [key, c] of Object.entries(countries ?? {})) {
+  for (const [key, c] of Object.entries(universe)) {
     left[key] = Object.fromEntries((c.stocks ?? []).map((s) => [s.id, s.quantity]));
   }
-  const names = Object.fromEntries(Object.values(countries ?? {}).flatMap((c) => (c.stocks ?? []).map((s) => [s.id, s.name])));
+  const names = Object.fromEntries(Object.values(universe).flatMap((c) => (c.stocks ?? []).map((s) => [s.id, s.name])));
   const costs = {};
-  for (const [key, c] of Object.entries(countries ?? {})) costs[key] = (c.stocks ?? []).map((s) => ({ id: s.id, name: s.name, cost: s.cost, quantity: s.quantity }));
+  for (const [key, c] of Object.entries(universe)) costs[key] = (c.stocks ?? []).map((s) => ({ id: s.id, name: s.name, cost: s.cost, quantity: s.quantity }));
+  // what an item really sells for after the item market's cut
+  const sellsFor = (id) => (fee > 0 && !FEE_FREE.has(categoryOf(types[id])) ? prices[id] * (1 - fee) : prices[id]);
 
   const bought = {}; // stock taken on earlier trips, for use with a forecast: bought[country][itemId]
   const trips = [];
@@ -75,25 +92,34 @@ export function planRoute({ countries, prices, capacity, money, minutes, plane =
 
   // The best basket for flying to `key` after waiting `wait` minutes, or null if it does not fit or cannot be paid for.
   // `extra` is a fixed cost of the visit on top of the ticket (rehab).
-  function candidate(key, wait, extra = 0) {
-    const flight = roundTripMinutes(key, plane);
-    if (!flight || !costs[key] || elapsed + wait + flight > minutes) return null;
-    const ticket = tickets ? ticketCost(key, plane) ?? 0 : 0;
-    if (cash <= ticket + extra) return null;
-    const departAt = nowS + (elapsed + wait) * 60;
-    const landAt = departAt + (flight / 2) * 60; // the flight there is half the round trip
+  // `lead` is a flight already under way: { toLand, back } minutes until it lands and the way home after; its ticket is paid.
+  function candidate(key, wait, extra = 0, lead = null) {
+    const flight = lead ? lead.toLand + lead.back : roundTripMinutes(key, plane);
+    if (!flight || !costs[key] || (!lead && elapsed + wait + flight > minutes)) return null;
+    const ticket = !lead && tickets ? ticketCost(key, plane) ?? 0 : 0;
+    if (cash <= ticket + extra && !(lead && extra === 0)) return null;
+    const departAt = lead ? nowS : nowS + (elapsed + wait) * 60;
+    const landAt = lead ? nowS + lead.toLand * 60 : departAt + (flight / 2) * 60; // the flight there is half the round trip
     const expected = (s) => {
       if (full) return Infinity;
       if (forecast) return Math.max(0, Math.floor(forecast(key, s.id, landAt)) - (restock ? 0 : bought[key]?.[s.id] ?? 0));
       return restock ? s.quantity : left[key][s.id];
     };
-    const items = costs[key].map((s) => ({ ...s, quantity: expected(s), market: prices[s.id] }));
-    const basket = bestBasket(items.filter((i) => i.market != null), { capacity, money: cash - ticket - extra });
+    const items = costs[key].map((s) => ({ ...s, quantity: expected(s), market: prices[s.id] == null ? null : sellsFor(s.id), preferred: preferred[key]?.has(s.id) ?? false })).filter((i) => i.market != null);
+    const budget = Math.max(0, cash - ticket - extra);
+    let basket = bestBasket(items.filter((i) => i.preferred), { capacity, money: budget });
+    if (fallback && basket.units < capacity) { // the chosen categories could not fill the carry: add the best of the rest
+      const more = bestBasket(items.filter((i) => !i.preferred), { capacity: capacity - basket.units, money: budget - basket.spend });
+      basket = {
+        picks: [...basket.picks, ...more.picks.map((p) => ({ ...p, fallback: true }))],
+        spend: basket.spend + more.spend, profit: basket.profit + more.profit, units: basket.units + more.units,
+      };
+    }
     const net = basket.profit - ticket - extra;
     return { key, flight, wait, basket, ticket, extra, net, perMinute: net / (wait + flight), departAt, landAt, items };
   }
 
-  function take(best, rehabTrip = false) {
+  function take(best, rehabTrip = false, inFlight = false) {
     if (!restock) for (const p of best.basket.picks) left[best.key][p.id] -= p.count;
     if (forecast) {
       bought[best.key] ??= {};
@@ -105,6 +131,7 @@ export function planRoute({ countries, prices, capacity, money, minutes, plane =
       key: best.key,
       country: COUNTRIES[best.key],
       rehab: rehabTrip,
+      inFlight, // the flight was already under way (or landed) when the plan was made
       minutes: best.flight,
       waitMinutes: best.wait, // time spent waiting at home before this trip left (0 without a forecast)
       departAt: best.departAt,
@@ -127,11 +154,31 @@ export function planRoute({ countries, prices, capacity, money, minutes, plane =
   // Rehab is only in one country, so a plan for someone who needs it starts with that trip, leaving straight away, and
   // keeps whatever profit its shopping makes. If there is no time or cash for it, the plan says so and carries on without.
   const rehabState = { requested: Boolean(rehab), done: false, unmet: null };
-  if (rehab) {
+  // A trip already under way comes first. The ticket is paid, so it costs nothing more; if it is to the rehab country
+  // the rehab happens on it.
+  let startInfo = null;
+  if (start && (start.phase === 'return' || COUNTRIES[start.key])) {
+    const toLand = Math.max(0, ((Number(start.arriveAt) || nowS) - nowS) / 60);
+    const back = start.key ? (roundTripMinutes(start.key, plane) ?? 0) / 2 : 0;
+    if (start.phase === 'return') {
+      elapsed = toLand;
+    } else if (costs[start.key] && back > 0) {
+      const extra = rehab && rehab.key === start.key ? Math.max(0, Number(rehab.cost) || 0) : 0;
+      const lead = candidate(start.key, 0, extra, { toLand, back });
+      if (lead) {
+        take(lead, Boolean(rehab && rehab.key === start.key), true);
+        if (rehab && rehab.key === start.key) rehabState.done = true;
+      } else {
+        elapsed = toLand + back;
+      }
+    }
+    startInfo = { phase: start.phase, key: start.key ?? null, country: COUNTRIES[start.key] ?? null, minutesToLand: toLand };
+  }
+  if (rehab && !rehabState.done) {
     const first = candidate(rehab.key, 0, Math.max(0, Number(rehab.cost) || 0));
     if (!first) {
       const flight = roundTripMinutes(rehab.key, plane);
-      rehabState.unmet = !flight || flight > minutes ? 'time' : 'cash';
+      rehabState.unmet = !flight || elapsed + flight > minutes ? 'time' : 'cash';
     } else {
       take(first, true);
       rehabState.done = true;
@@ -161,7 +208,9 @@ export function planRoute({ countries, prices, capacity, money, minutes, plane =
     endMoney: cash,
     totalProfit: cash - money,
     minutesUsed: elapsed,
-    minutesLeft: minutes - elapsed,
+    minutesLeft: Math.max(0, minutes - elapsed),
+    overrun: Math.max(0, elapsed - minutes), // minutes the flight already under way goes past the time set aside
+    start: startInfo,
     rehab: rehabState,
   };
 }
@@ -171,7 +220,7 @@ export function groupTrips(trips) {
   const rows = [];
   for (const t of trips) {
     const last = rows[rows.length - 1];
-    if (last && last.key === t.key && !last.rehab && !t.rehab) { // a rehab trip is its own row
+    if (last && last.key === t.key && !last.rehab && !t.rehab && !last.inFlight && !t.inFlight) { // a rehab trip is its own row
       last.count += 1;
       last.minutes += t.minutes;
       last.spend += t.spend;

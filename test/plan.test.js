@@ -191,3 +191,68 @@ test('without rehab the result reports it was not asked for, and a rehab trip is
   ]);
   assert.equal(rows.length, 2);
 });
+
+// ---- trips already under way, other-category fill, and the selling fee ----
+const world = {
+  mex: { stocks: [{ id: 1, name: 'Rose', quantity: 100, cost: 100 }, { id: 2, name: 'Xan', quantity: 100, cost: 100 }] },
+  cay: { stocks: [{ id: 1, name: 'Rose', quantity: 100, cost: 100 }] },
+};
+const worldPrices = { 1: 200, 2: 200 };
+const worldTypes = { 1: 'Flower', 2: 'Drug' };
+
+test('the 5% fee comes off everything except flowers and plushies', () => {
+  const base = { countries: world, prices: worldPrices, capacity: 10, money: 100000, minutes: 120, tickets: false, types: worldTypes };
+  const none = planRoute({ ...base, fee: 0, countries: { mex: { stocks: [world.mex.stocks[1]] } } });
+  const taxed = planRoute({ ...base, fee: 0.05, countries: { mex: { stocks: [world.mex.stocks[1]] } } });
+  assert.equal(none.trips[0].profit, 1000); // 10 x (200 - 100)
+  assert.equal(taxed.trips[0].profit, 900); // 10 x (190 - 100)
+  const flowers = planRoute({ ...base, fee: 0.05, countries: { mex: { stocks: [world.mex.stocks[0]] } } });
+  assert.equal(flowers.trips[0].profit, 1000); // flowers are not charged
+});
+
+test('when the chosen category runs short, the rest of the carry is filled from the others, never at a loss', () => {
+  const only = { mex: { stocks: [{ id: 1, name: 'Rose', quantity: 3, cost: 100 }] } };
+  const all = { mex: { stocks: [{ id: 1, name: 'Rose', quantity: 3, cost: 100 }, { id: 2, name: 'Xan', quantity: 100, cost: 100 }, { id: 3, name: 'Dud', quantity: 100, cost: 500 }] } };
+  const base = { countries: only, prices: { 1: 200, 2: 200, 3: 300 }, capacity: 10, money: 100000, minutes: 60, tickets: false, types: { 1: 'Flower', 2: 'Drug', 3: 'Drug' } };
+  const without = planRoute(base);
+  assert.deepEqual(without.trips[0].picks.map((p) => p.name), ['Rose']);
+  const withIt = planRoute({ ...base, fallback: all });
+  const picks = withIt.trips[0].picks;
+  assert.deepEqual(picks.map((p) => [p.name, p.count, Boolean(p.fallback)]), [['Rose', 3, false], ['Xan', 7, true]]); // Dud loses money, so it is left
+  assert.ok(withIt.trips[0].profit > without.trips[0].profit);
+});
+
+test('a flight already under way: the first trip is that one, with no ticket, and shopping starts when it lands', () => {
+  const nowS = 1_000_000;
+  const base = { countries: world, prices: { 1: 2000, 2: 2000 }, capacity: 10, money: 100000, minutes: 240, nowS, types: worldTypes, tickets: true };
+  const plan = planRoute({ ...base, start: { phase: 'outbound', key: 'mex', arriveAt: nowS + 10 * 60 } });
+  const first = plan.trips[0];
+  assert.equal(first.key, 'mex');
+  assert.equal(first.inFlight, true);
+  assert.equal(first.ticket, 0);
+  assert.equal(first.landAt, nowS + 600);
+  assert.equal(first.minutes, 10 + 26); // 10 minutes to land, then the standard flight home from Mexico is 26
+  assert.ok(plan.trips.length > 1 && plan.trips[1].departAt >= nowS + 36 * 60); // the next trip leaves after getting home
+  assert.equal(plan.start.country, 'Mexico');
+});
+
+test('already abroad: shop now, then fly home; flying home: nothing to buy and the plan starts when you land', () => {
+  const nowS = 1_000_000;
+  const base = { countries: world, prices: { 1: 2000, 2: 2000 }, capacity: 10, money: 100000, minutes: 240, nowS, types: worldTypes };
+  const abroad = planRoute({ ...base, start: { phase: 'abroad', key: 'cay', arriveAt: null } });
+  assert.equal(abroad.trips[0].key, 'cay');
+  assert.equal(abroad.trips[0].landAt, nowS);
+  assert.equal(abroad.trips[0].minutes, 35); // only the way home is left
+  const home = planRoute({ ...base, start: { phase: 'return', key: null, arriveAt: nowS + 20 * 60 } });
+  assert.ok(home.trips[0].departAt >= nowS + 20 * 60);
+  assert.equal(home.trips.some((t) => t.inFlight), false);
+  assert.equal(home.start.phase, 'return');
+});
+
+test('a flight that runs past the time set aside is reported, not hidden', () => {
+  const nowS = 1_000_000;
+  const plan = planRoute({ countries: world, prices: { 1: 2000, 2: 2000 }, capacity: 10, money: 100000, minutes: 30, nowS, types: worldTypes, start: { phase: 'outbound', key: 'mex', arriveAt: nowS + 20 * 60 } });
+  assert.equal(plan.trips.length, 1);
+  assert.equal(plan.overrun, 16); // 20 + 26 minutes against 30
+  assert.equal(plan.minutesLeft, 0);
+});

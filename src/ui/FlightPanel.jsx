@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import { getForeignStock, getStockHistory, syncSharedHistory } from '../api/yata.js';
 import { getTravelSetup } from '../api/travelSetup.js';
+import { getTravelStatus } from '../api/travelStatus.js';
 import { getMarketPrices } from '../api/torn.js';
 import { readPageCapacity, readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
@@ -59,6 +60,7 @@ export default function FlightPanel({ onKeySaved }) {
   const [categories, setCategories] = useState(() => getSetting('item_types'));
   const [planeSetting, setPlaneSetting] = useState(() => getSetting('plan_plane'));
   const [travel, setTravel] = useState(null); // what we could tell about the player's plane options
+  const [flying, setFlying] = useState(null); // whether the player is travelling now: { phase, key, arriveAt }
   // The travel page states the real capacity (while abroad), so it wins over the saved one.
   const pageCapacity = useMemo(() => readPageCapacity(), []);
   const lastPageCapacity = Number(getSetting('capacity_page')) || null;
@@ -97,6 +99,16 @@ export default function FlightPanel({ onKeySaved }) {
       getTravelSetup(apiKey).then(setTravel).catch((err) => setTravel({ setup: null, problems: [err.message] }));
     }
   }, []);
+
+  // Where the player is in a trip (the plan starts from there); looked at again each minute.
+  useEffect(() => {
+    if (!apiKey) return undefined;
+    let alive = true;
+    const look = () => getTravelStatus(apiKey).then((r) => alive && setFlying(r.status)).catch(() => alive && setFlying(null));
+    look();
+    const timer = setInterval(look, 60000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [apiKey]);
 
   const plane = planeSetting === 'auto' ? travel?.setup?.best ?? 'standard' : planeSetting;
   const history = useMemo(() => getStockHistory(), [data, historyTick]);
@@ -175,10 +187,8 @@ export default function FlightPanel({ onKeySaved }) {
     () => (countryData ? rankStock(filterByCategory(dropIgnored(countryData.stocks, ignored), itemTypes, categories), { capacity: planCapacity, marketPrices }) : []),
     [countryData, planCapacity, marketPrices, itemTypes, categories, ignored],
   );
-  const planCountries = useMemo(
-    () => filterCountries(dropIgnoredCountries(data?.countries, ignored), itemTypes, categories),
-    [data, itemTypes, categories, ignored],
-  );
+  const unfilteredCountries = useMemo(() => dropIgnoredCountries(data?.countries, ignored), [data, ignored]);
+  const planCountries = useMemo(() => filterCountries(unfilteredCountries, itemTypes, categories), [unfilteredCountries, itemTypes, categories]);
 
   return (
     <Paper elevation={3} sx={panelSx}>
@@ -223,7 +233,7 @@ export default function FlightPanel({ onKeySaved }) {
       )}
 
       {mode === 'plan' && (
-        <PlanTab countries={planCountries} prices={marketPrices} plane={plane} planeSetting={planeSetting} onPlaneSetting={choosePlane}
+        <PlanTab countries={planCountries} allCountries={unfilteredCountries} types={itemTypes} travelStatus={flying} prices={marketPrices} plane={plane} planeSetting={planeSetting} onPlaneSetting={choosePlane}
           setup={travel} capacity={capacity} onCapacity={chooseCapacity} history={history} capacitySource={capacitySource} pageCapacity={pageCapacity} autoCapacity={autoCapacity} onResetCapacity={resetCapacity}
           bonus={bonus} onBonus={chooseBonus} useBonus={useBonus} onUseBonus={chooseUseBonus} cash={cash} onCash={chooseCash} onSelectItem={setSelected} />
       )}
