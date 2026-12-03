@@ -13,7 +13,10 @@ import { useChain } from '../war/useChain.js';
 import { useWarData } from '../war/useWarData.js';
 import ChainTimer from './ChainTimer.jsx';
 import { stripSx } from './layout.js';
+import { TabIcon, useIconsOnly } from './icons.jsx';
 import { useDraggable } from './useDraggable.js';
+
+const TABS = [['flights', 'Flights'], ['war', 'War'], ['chain', 'Chain'], ['addiction', 'Addiction'], ['settings', 'Settings']];
 
 export default function App({ host }) {
   const [view, setView] = useState(() => getSetting('view'));
@@ -57,6 +60,8 @@ export default function App({ host }) {
   }[view];
 
   const chainRunning = chain.phase !== 'none';
+  // On a phone or in Torn PDA the tabs are icons only (a plane, a fist, a chain, a pill, sliders); the player can force either.
+  const iconsOnly = useIconsOnly(getSetting('tab_style'));
   const chainLabel = chain.phase === 'running' ? formatClock(chain.secondsLeft) : `cooldown ${formatClock(chain.cooldownLeft)}`;
 
   return (
@@ -77,11 +82,12 @@ export default function App({ host }) {
             <Button size="small" onClick={toggleCollapsed} title="Collapse" sx={{ bgcolor: 'background.paper', minWidth: 0 }}>▾</Button>
             <Button size="small" {...drag.handlers} title="Drag to move" aria-label="Drag to move" sx={{ bgcolor: 'background.paper', minWidth: 0, touchAction: 'none', cursor: 'grab', '&:active': { cursor: 'grabbing' } }}>⠿</Button>
             <ToggleButtonGroup size="small" exclusive value={view} onChange={choose} color="primary" sx={{ bgcolor: 'background.paper', flexWrap: 'wrap' }}>
-              <ToggleButton value="flights">Flights</ToggleButton>
-              <ToggleButton value="war">War</ToggleButton>
-              <ToggleButton value="chain">Chain</ToggleButton>
-              <ToggleButton value="addiction">Addiction</ToggleButton>
-              <ToggleButton value="settings">Settings</ToggleButton>
+              {TABS.map(([value, label]) => (
+                <ToggleButton key={value} value={value} aria-label={label} title={label} sx={iconsOnly ? { px: 1.25 } : undefined}>
+                  <TabIcon name={value} />
+                  {!iconsOnly && <span style={{ marginLeft: 6 }}>{label}</span>}
+                </ToggleButton>
+              ))}
             </ToggleButtonGroup>
           </Stack>
         </>
