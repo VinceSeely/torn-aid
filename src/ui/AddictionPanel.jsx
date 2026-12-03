@@ -6,7 +6,7 @@ import { toNumber, toText } from '../core/text.js';
 import { COMPANY, forecast as companyForecast, newTrack, nextBoundary, observe as observeWork } from '../addiction/company.js';
 import { getSetting, setSetting, defaultOf } from '../core/settings.js';
 import {
-  advice, apFromPct, learnDrop, level, MODEL, pctFromAp, pushReading, rehabPlan, waitPlan,
+  advice, apFromPct, effectiveTarget, learnDrop, level, MODEL, pctFromAp, pushReading, rehabPlan, waitPlan, workTargetPct,
 } from '../addiction/model.js';
 import ApiKeyPrompt from './ApiKeyPrompt.jsx';
 import { panelSx } from './layout.js';
@@ -145,6 +145,7 @@ export default function AddictionPanel({ onKeySaved }) {
   const [history, setHistory] = useState(() => getSetting('addiction_history'));
   const [learned, setLearned] = useState(() => getSetting('addiction_learned_drop'));
   const [target, setTarget] = useState(() => Number(getSetting('addiction_target')));
+  const [workTarget, setWorkTarget] = useState(() => Number(getSetting('addiction_work_target')) || 0);
   const [cost, setCost] = useState(() => Number(getSetting('rehab_cost_each')));
   const [sent, setSent] = useState(false); // the plan's rehab box was filled from here
   const [work, setWork] = useState(null); // your company record, or why there is none
@@ -208,9 +209,12 @@ export default function AddictionPanel({ onKeySaved }) {
 
   const pct = data?.pct ?? null;
   const rehabsDone = data?.rehabs ?? 0;
-  const rehab = useMemo(() => rehabPlan({ pct, rehabsDone, targetPct: target, cost, learnedDrop: learned }), [pct, rehabsDone, target, cost, learned]);
-  const wait = useMemo(() => (pct == null ? null : waitPlan({ pct, targetPct: target, nowMs: now })), [pct, target, now]);
-  const adv = advice({ pct, targetPct: target, wait: wait ?? { decays: 0 }, rehab });
+  const workPoints = work?.employee?.effectiveness?.addiction ?? null;
+  const workPct = workTargetPct(workTarget, pct, workPoints);
+  const goal = effectiveTarget(target, workPct); // the % the plans below aim for
+  const rehab = useMemo(() => rehabPlan({ pct, rehabsDone, targetPct: goal, cost, learnedDrop: learned }), [pct, rehabsDone, goal, cost, learned]);
+  const wait = useMemo(() => (pct == null ? null : waitPlan({ pct, targetPct: goal, nowMs: now })), [pct, goal, now]);
+  const adv = advice({ pct, targetPct: goal, wait: wait ?? { decays: 0 }, rehab });
   const band = level(pct);
   const sinceFetch = fetchedAt ? Math.max(0, (now - fetchedAt) / 1000) : 0;
   const cf = useMemo(() => companyForecast(track, now), [track, now]);
@@ -219,6 +223,10 @@ export default function AddictionPanel({ onKeySaved }) {
   function saveTarget(v) {
     setTarget(v);
     setSetting('addiction_target', v);
+  }
+  function saveWorkTarget(v) {
+    setWorkTarget(v);
+    setSetting('addiction_work_target', v);
   }
   function saveCost(v) {
     setCost(v);
@@ -261,8 +269,16 @@ export default function AddictionPanel({ onKeySaved }) {
             <Typography variant="subtitle2" gutterBottom>Rehab</Typography>
             <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1.5} sx={{ mb: 1 }}>
               <NumberSetting label="Target (%)" name="addiction_target" value={target} onChange={saveTarget} step={0.5} help="Get down to this" />
+              <NumberSetting label="Work penalty target (pts)" name="addiction_work_target" value={workTarget} onChange={saveWorkTarget} step={0.5} help="0 = off" />
               <NumberSetting label="Cost per rehab" name="rehab_cost_each" value={cost} onChange={saveCost} step={50000} help="What you spend each time" />
             </Stack>
+            {workTarget > 0 && (
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                {workPct == null
+                  ? 'Your working-stat penalty could not be read yet, so only the % target is used.'
+                  : <>Working-stat penalty now {Math.round(Math.abs(workPoints) * 10) / 10} pts; {workTarget} pts is about <b>{pct1(workPct)}</b> addiction{workPct < target ? ', so that is what the plan aims for' : `, higher than your ${target}% target, which is used instead`}.</>}
+              </Typography>
+            )}
             <Typography variant="body2">
               Rehabs done: <b>{data.rehabs ?? '—'}</b>
               {rehab.firstDrop != null && <> · next one should take off about <b>{pct1(rehab.firstDrop)}</b></>}
@@ -270,7 +286,7 @@ export default function AddictionPanel({ onKeySaved }) {
             <Typography variant="body2">
               {rehab.rehabsNeeded === 0
                 ? 'No rehab needed to reach your target.'
-                : <>To reach {target}%: about <b>{rehab.rehabsNeeded}</b> {rehab.rehabsNeeded === 1 ? 'rehab' : 'rehabs'}, <b>{money(rehab.totalCost)}</b> in all.</>}
+                : <>To reach {pct1(goal)}: about <b>{rehab.rehabsNeeded}</b> {rehab.rehabsNeeded === 1 ? 'rehab' : 'rehabs'}, <b>{money(rehab.totalCost)}</b> in all.</>}
             </Typography>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
               {learned != null
@@ -293,7 +309,7 @@ export default function AddictionPanel({ onKeySaved }) {
                 {' '}Each takes off about {MODEL.naturalDecayPerDay} points{decayDropPct != null ? `, roughly ${pct1(decayDropPct)} at your level` : ''}.
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {wait.decays === 0 ? 'You are already at your target.' : `Waiting alone: ${wait.decays} ${wait.decays === 1 ? 'decay' : 'decays'}, about ${clock(wait.waitMs)} to reach ${target}%.`}
+                {wait.decays === 0 ? 'You are already at your target.' : `Waiting alone: ${wait.decays} ${wait.decays === 1 ? 'decay' : 'decays'}, about ${clock(wait.waitMs)} to reach ${pct1(goal)}.`}
               </Typography>
             </Paper>
           )}

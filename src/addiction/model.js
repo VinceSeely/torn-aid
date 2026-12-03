@@ -36,6 +36,24 @@ export function predictedDropPct(pct, rehabsDone, cost = DEFAULT_REHAB_COST) {
 }
 
 /**
+ * A target set as a working-stat penalty (effectiveness points lost to addiction, as your company page shows them),
+ * turned into the addiction penalty % that gives it. Torn does not publish the link, so it is taken as proportional and
+ * calibrated from your own two readings now: `workPoints` (the addiction part of your work effectiveness) against `pct`.
+ * Returns null when it cannot be worked out (no target, no work reading, or no penalty to calibrate against).
+ */
+export function workTargetPct(workTarget, pct, workPoints) {
+  const want = Math.abs(Number(workTarget));
+  const have = Math.abs(Number(workPoints));
+  if (!(want > 0) || !(pct > 0) || !(have > 0)) return null;
+  return Number(((want * pct) / have).toFixed(2));
+}
+
+/** The target to rehab to: the lower of the battle-penalty target and the one the working-stat target works out to. */
+export function effectiveTarget(targetPct, workPct) {
+  return workPct != null && workPct < targetPct ? workPct : targetPct;
+}
+
+/**
  * Rehabs needed to get down to `targetPct`, and what they cost. A drop learned from your own earlier rehab (learnedDrop,
  * in percentage points) is used when there is one; otherwise the formula's prediction for each rehab.
  */

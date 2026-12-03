@@ -26,6 +26,7 @@ const DEFAULTS = {
   tab_style: 'auto', // the tab buttons: 'auto' (icons on a phone or in Torn PDA), 'icons' or 'text'
   addiction_target: 4, // the penalty (%) you want to get down to
   rehab_cost_each: 250000, // what you spend per rehab; it also sets how many points one rehab removes
+  addiction_work_target: 0, // working-stat penalty (effectiveness points) you want to get down to; 0 = not used
   addiction_learned_drop: null, // points one rehab took off, learned from your own readings
   addiction_history: [], // recent penalty readings [{ t, pct, rehabs }]
   work_track: null, // what the company addiction forecast has seen so far (drug counts and windows since the last update)

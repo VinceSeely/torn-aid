@@ -101,3 +101,19 @@ test('a rehab between two readings teaches the drop, and an odd one only nudges 
   assert.equal(learnDrop(before, { t: 2, pct: 4, rehabs: 6 }, null), 3); // two sessions: 6 points between them
   assert.equal(learnDrop(null, before, 1.5), 1.5);
 });
+
+import { effectiveTarget, workTargetPct } from '../src/addiction/model.js';
+
+test('a working-stat penalty target becomes an addiction % using your own two readings', () => {
+  assert.equal(workTargetPct(2, 8, 4), 4); // 4 pts of work penalty at 8% -> 2 pts is about 4%
+  assert.equal(workTargetPct(2, 8, -4), 4); // the sign does not matter
+  assert.equal(workTargetPct(0, 8, 4), null); // off
+  assert.equal(workTargetPct(2, 8, null), null); // no work reading yet
+  assert.equal(workTargetPct(2, 0, 4), null); // nothing to calibrate against
+});
+
+test('the plan aims for whichever target is lower', () => {
+  assert.equal(effectiveTarget(4, 2.5), 2.5);
+  assert.equal(effectiveTarget(4, 6), 4);
+  assert.equal(effectiveTarget(4, null), 4);
+});
