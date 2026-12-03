@@ -68,3 +68,71 @@ export function getAddiction(apiKey) {
     };
   });
 }
+
+const clip = (v, n = 90) => {
+  const t = typeof v === 'string' ? v : JSON.stringify(v);
+  return t.length > n ? `${t.slice(0, n)}…` : t;
+};
+
+/**
+ * Walks a Torn reply and lists every field whose name, or text value, mentions addiction, as "label: path = value".
+ * Pure. Never prints the key (it is not in a reply) and cuts long values short.
+ */
+export function findAddictionFields(payload, label, { max = 12 } = {}) {
+  const lines = [];
+  const walk = (node, path, depth) => {
+    if (lines.length >= max || depth > 8 || node === null || node === undefined) return;
+    if (typeof node === 'string') {
+      if (/addict/i.test(node)) lines.push(`${label}: ${path || '(value)'} = ${clip(node)}`);
+      return;
+    }
+    if (typeof node !== 'object') return;
+    for (const [k, v] of Object.entries(node)) {
+      const here = path ? `${path}.${k}` : k;
+      if (/addict/i.test(k)) lines.push(`${label}: ${here} = ${clip(v)}`);
+      else walk(v, here, depth + 1);
+      if (lines.length >= max) return;
+    }
+  };
+  walk(payload, '', 0);
+  return lines;
+}
+
+/**
+ * What Torn tells this script about addiction, as plain lines: for each place it could be (status icons, drug stats,
+ * your profile and bars, your company record) every field that mentions addiction, and whether any of them looks like a
+ * points total. Each call fails on its own.
+ */
+export async function getAddictionDiagnostics(apiKey) {
+  const calls = [
+    ['icons', () => tornV2Get('/user/icons', apiKey)],
+    ['drug stats', () => tornV2Get('/user/personalstats', apiKey, { cat: 'drugs' })],
+    ['profile', () => tornV2Get('/user/profile', apiKey)],
+    ['bars', () => tornV2Get('/user/bars', apiKey)],
+    ['company', async () => { // only your own record, not everyone's
+      const me = Number((await tornV2Get('/user/basic', apiKey))?.profile?.id);
+      const list = (await tornV2Get('/company/employees', apiKey))?.employees;
+      return (Array.isArray(list) ? list : Object.values(list ?? {})).filter((e) => Number(e?.id) === me);
+    }],
+  ];
+  const results = await Promise.allSettled(calls.map(([, load]) => load()));
+  const lines = [];
+  let pointsLike = false;
+  results.forEach((r, i) => {
+    const label = calls[i][0];
+    if (r.status === 'rejected') {
+      lines.push(`${label}: could not be read (${r.reason?.message ?? 'error'})`);
+      return;
+    }
+    const found = findAddictionFields(r.value, label);
+    if (found.length === 0) lines.push(`${label}: nothing about addiction`);
+    for (const f of found) {
+      lines.push(f);
+      if (/points?\b|\bap\b/i.test(f.split(' = ')[0])) pointsLike = true;
+    }
+  });
+  lines.push(pointsLike
+    ? 'A field above looks like addiction points: send these lines and it can be used.'
+    : 'None of these fields is an addiction points total. The penalty percent is all Torn gives, so the points are worked out from it.');
+  return lines;
+}

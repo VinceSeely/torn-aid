@@ -37,3 +37,18 @@ test('cooldowns are seconds, zero when ready and null when missing', () => {
   assert.deepEqual(parseCooldowns({ cooldowns: { drug: -5 } }), { drug: 0, booster: null, medical: null });
   assert.deepEqual(parseCooldowns({}), { drug: null, booster: null, medical: null });
 });
+
+import { findAddictionFields } from '../src/api/addiction.js';
+
+test('lists every field or text that mentions addiction, with where it is', () => {
+  const lines = findAddictionFields({
+    icons: [{ id: 1, title: 'Addiction', description: 'Addiction: -7.5% to all battle stats' }],
+    employees: { 7: { effectiveness: { addiction: -7 } } },
+    other: { x: 1 },
+  }, 'demo');
+  assert.ok(lines.includes('demo: icons.0.title = Addiction'));
+  assert.ok(lines.some((l) => l.startsWith('demo: icons.0.description = Addiction: -7.5%')));
+  assert.ok(lines.includes('demo: employees.7.effectiveness.addiction = -7'));
+  assert.deepEqual(findAddictionFields({ a: 1 }, 'none'), []);
+  assert.equal(findAddictionFields({ a: Array.from({ length: 50 }, () => 'addiction') }, 'big').length, 12); // capped
+});

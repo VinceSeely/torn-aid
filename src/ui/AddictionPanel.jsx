@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Chip, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography, useTheme } from '@mui/material';
-import { getAddiction } from '../api/addiction.js';
+import { getAddiction, getAddictionDiagnostics } from '../api/addiction.js';
 import { getWork, partLabel } from '../api/work.js';
 import { toNumber, toText } from '../core/text.js';
 import { COMPANY, forecast as companyForecast, newTrack, nextBoundary, observe as observeWork } from '../addiction/company.js';
@@ -209,6 +209,7 @@ export default function AddictionPanel({ onKeySaved }) {
   const [target, setTarget] = useState(() => Number(getSetting('addiction_target')));
   const [workTarget, setWorkTarget] = useState(() => Number(getSetting('addiction_work_target')) || 0);
   const [cost, setCost] = useState(() => Number(getSetting('rehab_cost_each')));
+  const [diagnostics, setDiagnostics] = useState(null); // lines from "Check what Torn sends"
   const [sent, setSent] = useState(false); // the plan's rehab box was filled from here
   const [work, setWork] = useState(null); // your company record, or why there is none
   const [track, setTrack] = useState(() => getSetting('work_track') ?? newTrack());
@@ -396,6 +397,17 @@ export default function AddictionPanel({ onKeySaved }) {
               Xanax taken: {data.xanax ?? '—'} · overdoses: {data.overdoses ?? '—'} · drugs used: {data.total ?? '—'}
             </Typography>
           </Paper>
+
+          <Button size="small" onClick={async () => {
+            setDiagnostics(['Checking…']);
+            try { setDiagnostics(await getAddictionDiagnostics(getSetting('api_key'))); } catch (err) { setDiagnostics([err.message]); }
+          }}>Check what Torn sends</Button>
+          {diagnostics && (
+            <Paper variant="outlined" sx={{ p: 1 }}>
+              <Typography variant="caption" color="text.secondary" display="block">Every field Torn sends that mentions addiction (no key shown):</Typography>
+              {diagnostics.map((line, i) => <Typography key={i} variant="caption" display="block" sx={{ wordBreak: 'break-word' }}>{line}</Typography>)}
+            </Paper>
+          )}
 
           <Typography variant="caption" color="text.secondary">
             These are estimates. The penalty comes from your status icons; the rehab and decay figures use community
