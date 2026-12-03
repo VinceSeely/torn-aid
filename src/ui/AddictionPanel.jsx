@@ -129,7 +129,7 @@ function WorkCard({ work, cf, now }) {
     total: toNumber(raw.total),
     effectiveness: Object.fromEntries(Object.entries(raw.effectiveness ?? {}).map(([k, v]) => [k, toNumber(v)]).filter(([, v]) => v !== null)),
   } : null;
-  const untilUpdate = nextBoundary(now) - now; // the company update is at 16:00 TCT every day
+  const untilUpdate = nextBoundary(now) - now; // the company update is at 18:00 TCT every day
   return (
     <Paper variant="outlined" sx={{ p: 1.25 }}>
       <Typography variant="subtitle2" gutterBottom>Work performance</Typography>
@@ -155,7 +155,7 @@ function WorkCard({ work, cf, now }) {
             </Stack>
           )}
           <Typography variant="body2" color="text.secondary">
-            The company figures refresh once a day, at 16:00 TCT (in {clock(untilUpdate)}).
+            The company figures refresh once a day, at 18:00 TCT (in {clock(untilUpdate)}).
             {' '}Addiction costs you about one point for every {COMPANY.apPerPoint} addiction points.
           </Typography>
           {cf ? (

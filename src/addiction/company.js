@@ -1,6 +1,6 @@
 // Your company's addiction penalty ("effective work performance"), and a forecast of it. Pure.
 //
-// The penalty shown on a company employee only changes at the daily company update (16:00 TCT). It is worth about one
+// The penalty shown on a company employee only changes at the daily company update (18:00 TCT). It is worth about one
 // point per 35 addiction points. So between updates the useful question is what the next figure will be: start from the
 // official figure, add the points from drugs taken since, take off what rehabs removed, and take off the natural decay.
 // Doses are worked out from changes in your drug counts between readings, so only drugs taken while this has been
@@ -8,13 +8,13 @@
 // figures, not published by Torn.
 import { MODEL, rehabRemoval } from './model.js';
 
-export const COMPANY = { updateHour: 16, graceMin: 15, apPerPoint: 35 };
+export const COMPANY = { updateHour: 18, graceMin: 15, apPerPoint: 35 };
 export const DRUGS = ['cannabis', 'ecstasy', 'ketamine', 'lsd', 'opium', 'pcp', 'shrooms', 'speed', 'vicodin', 'xanax'];
 export const AP_PER_DOSE = { cannabis: 1, ecstasy: 20, ketamine: 8, lsd: 21, opium: 10, pcp: 26, shrooms: 3, speed: 12, vicodin: 6, xanax: 35 };
 const DAY_MS = 86_400_000;
 const MAX_WINDOWS = 4;
 
-/** The most recent company update at or before `nowMs`, in ms (16:00 UTC). */
+/** The most recent company update at or before `nowMs`, in ms (18:00 UTC). */
 export function lastBoundary(nowMs) {
   const d = new Date(nowMs);
   let b = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), COMPANY.updateHour, 0);
@@ -23,6 +23,12 @@ export function lastBoundary(nowMs) {
 }
 
 export const nextBoundary = (nowMs) => lastBoundary(nowMs) + DAY_MS;
+
+/** A tracker saved when the update was at another hour (an earlier version of this script) is dropped, keeping only the last reading. */
+export function onThisSchedule(track) {
+  const hours = [track.official?.b, ...(track.windows ?? []).map((w) => w.start)].filter((b) => b != null);
+  return hours.every((b) => new Date(b).getUTCHours() === COMPANY.updateHour && new Date(b).getUTCMinutes() === 0) ? track : { seen: track.seen, windows: [], official: null };
+}
 
 export const newTrack = () => ({ seen: null, windows: [], official: null });
 
@@ -35,6 +41,7 @@ const emptyWindow = (start) => ({ start, ap: 0, rehabAP: 0, drugs: {}, rehabs: 0
  *   cost:    what you spend per rehab (sets how many points each removes)
  */
 export function observe(track, obs, penalty, cost) {
+  track = onThisSchedule(track);
   const t = { seen: track.seen, windows: track.windows.map((w) => ({ ...w, drugs: { ...w.drugs } })), official: track.official };
   const curB = lastBoundary(obs.t);
   if (!t.windows.length || t.windows[t.windows.length - 1].start < curB) {
@@ -82,6 +89,7 @@ export function observe(track, obs, penalty, cost) {
  * `predicted` and `official` are negative numbers, like the figure Torn shows.
  */
 export function forecast(track, nowMs, k = COMPANY.apPerPoint) {
+  track = onThisSchedule(track);
   const o = track.official;
   if (!o) return null;
   const windows = track.windows.filter((w) => w.start >= o.b);
