@@ -23,6 +23,11 @@ const DEFAULTS = {
   plan_hours: 2, // flight planner: time to spend
   plan_plane: 'auto', // 'auto' (detected from your account) or standard / airstrip / private / business
   plan_full: false, // plan as if every shelf were full
+  addiction_target: 4, // the penalty (%) you want to get down to
+  rehab_cost_each: 250000, // what you spend per rehab; it also sets how many points one rehab removes
+  addiction_learned_drop: null, // points one rehab took off, learned from your own readings
+  addiction_history: [], // recent penalty readings [{ t, pct, rehabs }]
+  addiction_snapshot: null, // the latest reading, for the route planner's rehab hint
   plan_rehab: false, // the plan must include a rehab trip to Switzerland
   plan_rehab_cost: 0, // what rehab costs, if you know it
   plan_forecast: true, // plan against the stock predicted at landing time, not today's shelf

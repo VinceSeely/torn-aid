@@ -72,6 +72,19 @@ A GitHub Actions workflow, `.github/workflows/collect-stock.yml`, runs once an h
 - **Check my travel data:** a button in the Plan tab that asks Torn for exactly what the detection reads (your properties and their upgrades, the perk lines that mention travel or carrying with the carry sum and the airstrip check, and your private jet stock holding) and prints it as plain lines, never showing your key. Use it when Auto picks the wrong plane. An airstrip is recognised under the names Airstrip, Landing strip, Runway and Airfield, on a Private Island.
 - **Ticket costs:** plans and the item view subtract the ticket to get there (Mexico $6,500 up to South Africa $40,000 on a standard airliner), so a trip has to pay for its own flight. The way home is taken to be free. Untick **Count ticket costs** to leave them out. Prices and times are in `src/data/flights.js`, from Torn's usual figures. Business class is assumed to cost 4 times the standard ticket; check that, and the others, against the travel agency page.
 
+### Addiction tab
+
+The **Addiction** button shows your drug addiction penalty and what to do about it. It is built on the approach of the Torn Addiction Watch userscript (the same data and the same kind of estimates), written from scratch for this widget. It needs your Torn key, and refreshes every minute while the tab is open.
+
+- **Your penalty:** the big figure is the battle-stat penalty read from your status icons, with a colour band (fine under 5%, watch it from 5%, high from 10%, critical from 15%), the addiction points it works out to, and a small chart of the readings this browser has kept (up to 48). With no addiction icon showing, it says so instead of guessing.
+- **Advice:** whether natural decay alone gets you to your target, or whether rehab is the faster way.
+- **Rehab:** rehabs done (from your personal stats), what the next one should take off, how many rehabs it takes to reach your **Target** and what that costs at your **Cost per rehab**. Both fields have a ↺ when changed from their defaults (4% and $250,000). **Use in the flight plan** ticks the Plan tab's rehab box and fills in the total cost.
+- **Learned drop:** the rehab figures start from a formula. When the count of rehabs you have done goes up between two of your readings and the penalty falls, the tab learns that drop (blended with earlier ones) and uses it from then on. Remove the chip to go back to the formula.
+- **Natural decay:** a countdown to the daily decay (03:30 TCT), what one decay takes off at your level, and how many decays, and how long, it would take to reach your target by waiting.
+- **Cooldowns and drug counts:** live drug, booster and medical cooldown timers (they need a key with Limited access, and the tab says so if yours cannot), and your Xanax, overdose and total drug counts.
+- **In the route planner:** after the Addiction tab has a reading above your target, the Plan tab's rehab box offers "Addiction tab: 7.5% just now, about 3 rehabs to reach 4%, $750,000" with a button to use that cost.
+- **These are estimates.** The penalty is read from Torn, but the rehab and decay figures use community numbers that Torn does not publish: a log curve (12 x ln of points over 143), 20 points of natural decay a day, and a cost per point (2,857 plus 12.85 for each rehab already done). They may be off, which is what the learned drop is for. Not built from the original script: the education and company addiction warnings, the Hot Turkey and Milk Sober book advisors, and the hospital med kit calculator.
+
 ### Planning a route from your cash and time
 
 Open **Flights**, then **Plan a route**. Enter the cash you want to spend and the hours you have, pick your plane, and check how many items you carry. The plan lists the trips in order: where to fly, how long the round trip takes, what to buy there, what it costs and the profit.
@@ -161,6 +174,7 @@ How updates work: the built script carries `@downloadURL` and `@updateURL` point
 - `src/planner/rank.js`: pure ranking logic (profit = units × (market − abroad cost)), tested in `test/`.
 - `src/war/targets.js`: pure logic that turns a faction's member list into ranked targets, tested in `test/`.
 - `scripts/collect-stock.mjs`: the hourly collector. `src/stock/forecast.js`: predicted stock at a future time and the departure-time table. `src/stock/history.js`, `trip.js`, `status.js`: recorded stock history and refill estimates, per-item trip advice, and the status wording. `src/api/travelSetup.js`: detects private jet and airstrip from your account. `src/planner/categories.js`: item categories and the filter. `src/planner/ignore.js`: the ignore list. `src/planner/overrides.js`: which Plan-tab values were typed over, and what each resets to. `src/planner/plan.js`, `src/data/flights.js`: the route planner and flight times. `src/core/page.js` reads cash and carry from Torn's page.
+- `src/addiction/model.js`, `src/api/addiction.js`: the addiction maths (penalty and points, rehab plan, decay, learned drop) and the Torn calls that feed it; `src/ui/AddictionPanel.jsx` is the tab.
 - `src/war/war.js`, `ff.js`, `alerts.js`, `chain.js`: pure logic for the ranked war and war bar, fair fight ranking, hospital alerts and the chain timer and its alerts.
 - `src/war/useWarData.js`, `useChain.js`: hooks that hold the war, enemy members, estimates, the chain and all alerts, so alerts work while panels are hidden.
 - `src/api/ffscouter.js`: FFScouter estimates and target search.

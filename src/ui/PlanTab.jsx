@@ -8,6 +8,7 @@ import { readPageMoney } from '../core/page.js';
 import { getSetting, setSetting } from '../core/settings.js';
 import { PLANES, roundTripMinutes } from '../data/flights.js';
 import { groupTrips, planRoute } from '../planner/plan.js';
+import { rehabPlan } from '../addiction/model.js';
 import { makeForecast } from '../stock/forecast.js';
 import { DEFAULT_HOURS, planOverrides } from '../planner/overrides.js';
 import ItemImage from './ItemImage.jsx';
@@ -54,6 +55,23 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
     const timer = setInterval(() => setNowS(Math.floor(Date.now() / 1000)), 60000);
     return () => clearInterval(timer);
   }, []);
+  // The Addiction tab leaves its latest reading behind; if there is one above your target, offer the estimated rehab cost.
+  // (This has to come after nowS, which it reads.)
+  const rehabHint = useMemo(() => {
+    const snap = getSetting('addiction_snapshot');
+    if (!snap || snap.pct == null) return null;
+    const target = Number(getSetting('addiction_target'));
+    const plan = rehabPlan({ pct: snap.pct, rehabsDone: snap.rehabs ?? 0, targetPct: target, cost: Number(getSetting('rehab_cost_each')), learnedDrop: getSetting('addiction_learned_drop') });
+    if (plan.rehabsNeeded === 0) return null;
+    const mins = Math.max(0, Math.round((nowS - snap.at) / 60));
+    return { pct: (Math.round(snap.pct * 10) / 10).toFixed(1), target, rehabs: plan.rehabsNeeded, cost: plan.totalCost, age: mins < 2 ? 'just now' : mins < 120 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago' };
+  }, [nowS]);
+  function applyRehabHint() {
+    setNeedRehab(true);
+    setSetting('plan_rehab', true);
+    setRehabCost(String(rehabHint.cost));
+    setSetting('plan_rehab_cost', rehabHint.cost);
+  }
 
   const [diagnostics, setDiagnostics] = useState(null);
   const effective = capacity + (useBonus ? bonus : 0); // what the plan is built for
@@ -182,6 +200,16 @@ export default function PlanTab({ countries, prices, plane, planeSetting, onPlan
         <TextField size="small" label="Rehab cost" value={rehabCost} sx={{ maxWidth: 220 }}
           onChange={(e) => { setRehabCost(e.target.value); setSetting('plan_rehab_cost', Math.max(0, Number(String(e.target.value).replace(/[^\d.]/g, '')) || 0)); }}
           helperText="If you know it. Counted as spend on that trip." />
+      )}
+      {rehabHint && (
+        <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+          <Typography variant="caption" color="text.secondary">
+            Addiction tab: {rehabHint.pct}% {rehabHint.age}, about {rehabHint.rehabs} {rehabHint.rehabs === 1 ? 'rehab' : 'rehabs'} to reach {rehabHint.target}%, {money(rehabHint.cost)}.
+          </Typography>
+          <Button size="small" variant="outlined" onClick={applyRehabHint} sx={{ textTransform: 'none' }}>
+            Use {money(rehabHint.cost)}{needRehab ? '' : ' and tick rehab'}
+          </Button>
+        </Stack>
       )}
 
       {!countries && <Alert severity="info">Stock has not loaded yet.</Alert>}

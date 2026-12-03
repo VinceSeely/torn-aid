@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Alert, Button, Paper, Snackbar, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import AddictionPanel from './AddictionPanel.jsx';
 import ChainPanel from './ChainPanel.jsx';
 import FlightPanel from './FlightPanel.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
@@ -51,6 +52,7 @@ export default function App({ host }) {
     flights: <FlightPanel key={version} onKeySaved={keySaved} />,
     war: <WarPanel war={war} onKeySaved={keySaved} />,
     chain: <ChainPanel war={war} chain={chain} key={version} onKeySaved={keySaved} />,
+    addiction: <AddictionPanel key={version} onKeySaved={keySaved} />,
     settings: <SettingsPanel onResetPosition={drag.reset} onSaved={() => { setVersion((v) => v + 1); choose(null, 'war'); }} />,
   }[view];
 
@@ -78,6 +80,7 @@ export default function App({ host }) {
               <ToggleButton value="flights">Flights</ToggleButton>
               <ToggleButton value="war">War</ToggleButton>
               <ToggleButton value="chain">Chain</ToggleButton>
+              <ToggleButton value="addiction">Addiction</ToggleButton>
               <ToggleButton value="settings">Settings</ToggleButton>
             </ToggleButtonGroup>
           </Stack>
