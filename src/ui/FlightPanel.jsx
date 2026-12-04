@@ -272,7 +272,7 @@ export default function FlightPanel({ onKeySaved }) {
           <TableHead>
             <TableRow>
               <TableCell>Item</TableCell>
-              <TableCell align="right">Units</TableCell>
+              <TableCell align="right">Stock</TableCell>
               <TableCell align="right">Cost</TableCell>
               <TableCell align="right">Market</TableCell>
               <TableCell align="right">Est. profit</TableCell>
@@ -296,7 +296,10 @@ export default function FlightPanel({ onKeySaved }) {
                     </IconButton>
                   </Stack>
                 </TableCell>
-                <TableCell align="right">{fmt(row.units)}</TableCell>
+                <TableCell align="right">
+                  {fmt(row.quantity)}
+                  {row.units !== row.quantity && <Typography variant="caption" display="block" color="text.secondary" title="What your carry takes, which the profit is worked out on">buy {fmt(row.units)}</Typography>}
+                </TableCell>
                 <TableCell align="right">{fmt(row.cost)}</TableCell>
                 <TableCell align="right">{fmt(row.market)}</TableCell>
                 <TableCell align="right">

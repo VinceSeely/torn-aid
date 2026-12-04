@@ -110,10 +110,10 @@ Open **Flights**, then **Plan a route**. Enter the cash you want to spend and th
 
 - Pick a country tab. The chip shows how old YATA's stock data for that country is.
 - Each row is an item you could buy abroad. Columns:
-  - **Units**: the smaller of the quantity in stock and your capacity.
+  - **Stock**: what is on the shelf now. When your carry takes less than that, a grey **buy N** under it says how many (the smaller of the stock and your capacity), which is what the profit is worked out on.
   - **Cost**: the price abroad, per item.
   - **Market**: Torn's market value, per item.
-  - **Est. profit**: units × (market − cost). Rows are sorted by this, highest first.
+  - **Est. profit**: the units you would buy × (market − cost). Rows are sorted by this, highest first.
 - Items with no market value are left out.
 - **Cash for a full carry:** in the item view, a grey **full:** figure under each country's Cost is the cash to bring to fill your whole carry with that item: your carry times its price there, plus the ticket. Hover it for the working.
 - **Profit if the stock is full:** when an item has fewer in stock than you can carry, a grey **full:** figure appears under its Est. profit, showing what a full shelf would let you make (your whole carry times the margin). It shows only where stock is the limit. The item view has the same **full shelf** figure for each country.
