@@ -34,9 +34,10 @@ export function itemOptions({ itemId, countries, prices, history, plane = 'stand
     const roundTrip = oneWay * 2;
     const ticket = ticketCost(key, plane) ?? 0;
     const profit = profitPerUnit == null ? null : units * profitPerUnit - ticket; // net of the flight there
+    const fullCost = capacity * stock.cost + ticket; // cash to bring for a full carry of it, ticket included
     const profitFull = profitPerUnit == null ? null : wanted * profitPerUnit - ticket; // the same with a full shelf
     options.push({
-      key, country: COUNTRIES[key], cost: stock.cost, quantity: stock.quantity, expected, wanted, units,
+      key, country: COUNTRIES[key], cost: stock.cost, quantity: stock.quantity, expected, wanted, units, fullCost,
       market, profitPerUnit, oneWay, roundTrip, ticket, profit, profitFull, perMinute: profit == null ? null : profit / roundTrip,
       analysis, leave: leavePlan({ analysis, oneWay, expected, wanted, nowS }),
     });

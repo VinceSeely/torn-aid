@@ -61,3 +61,8 @@ test('each option also reports the profit with a full shelf', () => {
   assert.equal(mex.profit, 2 * 100 - 6500); // only 2 on the shelf
   assert.equal(mex.profitFull, 10 * 100 - 6500); // a full carry of 10
 });
+
+test('each option says how much cash a full carry needs, ticket included, whatever money you have', () => {
+  const mex = itemOptions({ itemId: 1, countries, prices, history: {}, capacity: 10, money: 350, nowS: NOW }).find((o) => o.key === 'mex');
+  assert.equal(mex.fullCost, 10 * 100 + 6500); // 10 items at 100, plus the Mexico ticket
+});

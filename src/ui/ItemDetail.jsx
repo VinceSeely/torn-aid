@@ -110,7 +110,10 @@ export default function ItemDetail({ itemId, countries, prices, types, meds, his
                   <Typography variant="caption" display="block" color="text.secondary">{stockStatus(o.analysis, nowS).text}</Typography>
                 </TableCell>
                 <TableCell align="right">{minutes(o.oneWay)}</TableCell>
-                <TableCell align="right">{fmt(o.cost)}</TableCell>
+                <TableCell align="right">
+                  {fmt(o.cost)}
+                  <Typography variant="caption" display="block" color="text.secondary" title={`${capacity} × ${fmt(o.cost)} plus the ${money(o.ticket)} ticket`}>full: {money(o.fullCost)}</Typography>
+                </TableCell>
                 <TableCell align="right">
                   {fmt(o.quantity)}
                   {o.expected !== o.quantity && <Typography variant="caption" display="block" color="text.secondary">~{fmt(o.expected)} on arrival</Typography>}
